@@ -557,7 +557,7 @@ static void span(const poly *p, int y, int x0, int x1, const float *s, const flo
             { c = s23_photo_tex[((ty + (uint32_t)p->tbase - (uint32_t)s23_game.photo_page) & 255) * S23_PHOTO_W + (tx & (S23_PHOTO_W - 1))]; pen = 1; }
         else { ty += (uint32_t)p->tbase; c = tex_lookup(pbase, penshift, penmask, tx, ty, &pen); }
         int r = c >> 16 & 0xFF, g = c >> 8 & 0xFF, b = c & 0xFF;
-        int sh = (int)(i * ooz); if (sh < 0) sh = 0; if (sh > (p->boost ? 127 : 63)) sh = p->boost ? 127 : 63;
+        const int shmax = s23_game.shade_full ? 255 : p->boost ? 127 : 63; int sh = (int)(i * ooz); if (sh < 0) sh = 0; if (sh > shmax) sh = shmax;
         r = r * sh >> 6; g = g * sh >> 6; b = b * sh >> 6; if (r > 255) r = 255; if (g > 255) g = 255; if (b > 255) b = 255;
         if (rx.fog && p->fog) {                          /* THE DEPTH FOG: level = the PCZ table at depth (z * 64 = zsort >> 8), toward the C404 fog colour */
             int cz = (int)(ooz * 64.0f); if (cz < 0) cz = 0; if (cz > 0x1FFF) cz = 0x1FFF;

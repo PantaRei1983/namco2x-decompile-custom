@@ -83,6 +83,9 @@ typedef struct {
     int rotary_diff;                              /* 1 = the ASCA-3 rotary register reads the counts since the last read (MAME's rotary_diff_r), not Angler
                                                    * King's running count: Downhill Bikers' sub-CPU passes the byte on as the pedal speed (0x044034B0) --
                                                    * a running count read as a speed that climbed and flipped to full reverse every 256 counts */
+    int shade_full;                               /* 1 = a vertex shade may brighten up to 255 / 64 (MAME's clamp; 0x40 = unity) instead of stopping at 1.0:
+                                                   * Downhill Bikers' sky dome brightens its rim (shade 0xFF) to the pale blue of the horizon strip below it --
+                                                   * stopped at 1.0 the dome's cloudy edge ran in a hard line across the sky */
     int direct_prio;                              /* 1 = a DIRECT quad's word 1 bits 9-11 (MAME masks them off) move its priority by (bits - 4): higher = farther.
                                                    * Fitted to Downhill Bikers (the arcade footage): 7 on the backdrop, the title bars and the rider cards
                                                    * the 3D riders (priority 8) stand in front of; 4 on the HUD bar and the panels framing a model window,

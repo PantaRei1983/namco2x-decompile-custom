@@ -94,6 +94,7 @@ static uint16_t bar = 0x8000;
 /* a key turns the bar to 3/4 of its travel (the game takes 0x1000 either side of the calibrated centre as dead, 0x1800 as a menu move):
  * the whole travel at once spun the bike round; a pad's stick still reaches the ends */
 #define DH_KEY_LOCK 0x6000
+#define DH_BAR_MAX  0x7000
 static int dh_pad_axis(SDL_GameControllerAxis ax)
 {
     if (!pad || !SDL_GameControllerGetAttached(pad)) {
@@ -123,6 +124,10 @@ static void dh_controls_frame(void)
         if (target > 0xFFFF) target = 0xFFFF;
         if (pad_x && l == r) bar = (uint16_t)target;
         else { int v = bar; const int step = 0x0800; v += target > v ? (target - v < step ? target - v : step) : -(v - target < step ? v - target : step); bar = (uint16_t)v; }
+        /* never past 0x7000 from the centre: the game negates (raw - centre) into 16 bits, and a stick pushed fully left (raw 0, centre
+         * 0x8000) gave -0x8000 -> +0x8000, read as -32768: full lock to the RIGHT (the user's pad: "it steers right however far left I push") */
+        if (bar < 0x8000 - DH_BAR_MAX) bar = 0x8000 - DH_BAR_MAX;
+        if (bar > 0x8000 + DH_BAR_MAX) bar = 0x8000 + DH_BAR_MAX;
         s23_analog_in[6] = bar;
     }
     /* the crank: counts a frame (the encoder's running count, 8 bits on the board) */
@@ -190,7 +195,7 @@ static int dh_mem_read(uint32_t p, int size, uint32_t *v)
     if (ra != 0x80003170u) return 0;
     int s23_screen_read(uint32_t, int, uint32_t *);
     if (!s23_screen_read(p, size, v)) return 0;
-    if (*v >= 0x1F4u) *v = 0;
+    *v = 0;                                       /* (any line past the top cut the slice: at line 248, 100 halfwords a frame -- the course preview lost its whole HUD for ~90 frames at each message) */
     return 1;
 }
 
@@ -210,6 +215,37 @@ static void dh_backup_ready(void)
     b[0] = 0; b[1] = 'O'; b[2] = 0; b[3] = 'K'; b[4] = 0; b[5] = 0x80; b[6] = 0; b[7] = 0x00;
 }
 
+/* THE RIDER'S BIO (after RIDER SELECTION): for 8 frames the game draws the left half -- the name / team / bike card, the bike panel -- and a
+ * black backdrop (0x8007C6E4), then only the rider's card on the right (0x8007C220) and, later, a little 3D window over the top left. The
+ * board does not clear its picture between frames: what was drawn stays until drawn over (the arcade footage keeps the left half through
+ * the whole bio). Here every frame starts blank, so the left half went black. Those quads are kept and drawn again in each later frame that
+ * has no direct quad but the card (or none: the window frames), behind every model, until the game draws anything else. */
+#include "../../s23/src/s23_c435.h"
+static void dh_list_hook(void *lv)
+{
+    s23_render_list *l = (s23_render_list *)lv;
+    static s23_render_entry keep[4]; static int nkeep, active, frames;
+    int panels = 0, card = 0, other = 0;
+    for (int i = 0; i < l->count; i++) {
+        const s23_render_entry *e = &l->e[i];
+        if (e->type != S23_RE_DIRECT) continue;
+        if (e->d[1] == 0x0000 && (e->d[2] == 0xCC01 || e->d[2] == 0xA509)) panels++;
+        else if (e->d[1] == 0x0F00 && e->d[2] == 0xE10A) card++;
+        else if (!(e->d[1] == 0x0FFF && e->d[0] == 0x0FF0)) other++;
+    }
+    if (panels) {                                       /* the bio's first frames: keep its quads (the panels and the backdrop) */
+        nkeep = 0;
+        for (int i = 0; i < l->count && nkeep < 4; i++) if (l->e[i].type == S23_RE_DIRECT) keep[nkeep++] = l->e[i];
+        for (int k = 0; k < nkeep; k++) if (keep[k].d[1] == 0x0000) keep[k].d[1] = 0x0E00;   /* redrawn behind the models (direct_prio 7) */
+        active = 1; frames = 0;
+        return;
+    }
+    if (!active) return;
+    if (other || ++frames > 600) { active = 0; return; }
+    (void)card;
+    for (int k = 0; k < nkeep && l->count < S23_RENDER_MAX; k++) l->e[l->count++] = keep[k];
+}
+
 const s23_game_t s23_game = {
     .title = "Downhill Bikers", .tag = "downhill", .window_title = "Downhill Bikers", .mame_set = "downhillu",
     .zip_help = "MAME's downhillu.zip (Downhill Bikers, US DH3 Ver. A) with its parent downhill.zip, and namco_asca3.zip",
@@ -217,7 +253,8 @@ const s23_game_t s23_game = {
     .io_asca3 = 1, .asca_in = dh_asca_in, .input = &dh_input, .mem_read = dh_mem_read, .over_text = dh_over_text,
     .direct_prio = 1,                             /* the rider cards behind the riders (include/s23_game.h) */
     .vp_clip_asym = 1,                            /* the race view down to the bottom line (include/s23_game.h) */
-    .backup_ready = dh_backup_ready,
+    .backup_ready = dh_backup_ready, .list_hook = dh_list_hook,
+    .shade_full = 1,                              /* the sky dome's bright rim (include/s23_game.h) */
     .rotary_diff = 1,                             /* the pedal encoder: counts since the last read (include/s23_game.h) */
     .irq_prompt = 1,
     .twin = 0, .evo2 = 0,
