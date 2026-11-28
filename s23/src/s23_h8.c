@@ -292,6 +292,7 @@ static uint8_t io_gun(int off)                                      /* gun_r: X,
  * these (T6); the A/D takes the top 10 bits (adc_r: analog_input_r(N, 0xffc0) >> 6). */
 uint16_t s23_analog_in[8] = { 0x8000, 0x8000, 0x8000, 0x8000, 0x84FF, 0x85FF, 0x86FF, 0x87FF };
 uint16_t s23_rotary_in[2];
+float s23_rotary_rate[2];                                     /* s23_game.rotary_diff: the encoders' counts a frame (signed) */
 /* WIND THE REEL by `counts` (its speed; Angler King ignores the direction). The board's counter is 8 bits, sign-extended by the I/O
  * program, and the game takes the 16-bit difference between frames: crossing +-128 reads as a jump of ~256 (measured: REEL 00F8 for one
  * frame at +8 a frame). So the count BOUNCES between -120 and +120, reversing at a bound with the whole step, and every frame's
@@ -338,6 +339,16 @@ static uint8_t asca3_rotary(int n)                                 /* the reel: 
      * (sign-extended, 0x0CBA), the sub-CPU copies it to shared RAM 0x044034B0 (0x13C0) and the game takes the DIFFERENCE between frames
      * (0x80002C3C: gp-26026 = new - old, its absolute value the switch test's REEL, 0x800031A8) -- so it must be a running count.
      * Measured in the switch test: winding 3 / -5 counts a frame reads REEL 0003 / 0005; MAME's difference reads 0000 */
+    if (s23_game.rotary_diff) {                    /* (s23_game.h) the counts since the last read: s23_rotary_rate counts a frame, spread over the
+                                                     * frame by the beam, so a read at any time gets the counts of the time since the one before */
+        extern uint32_t rr_frame; uint32_t s23_vpos_dbg(void);
+        static double pos[2], at[2]; static long out[2];
+        const int k = n & 1; const double t = (double)rr_frame + s23_vpos_dbg() / 525.0;
+        double dt = t - at[k]; if (dt < 0 || dt > 4) dt = 0; at[k] = t;
+        pos[k] += s23_rotary_rate[k] * dt;
+        const long now = (long)pos[k], d = now - out[k]; out[k] = now;
+        return (uint8_t)d;
+    }
     return (uint8_t)s23_rotary_in[n];
 }
 

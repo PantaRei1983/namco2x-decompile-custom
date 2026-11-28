@@ -80,6 +80,9 @@ typedef struct {
     int vp_clip_asym;                             /* 1 = the clip window's bottom edge is the C435 clip set's own bottom plane, not the mirror of the top one
                                                    * (Downhill Bikers: the race view is centred 32 lines up, 208 lines above it and 272 below -- MAME's
                                                    * symmetric window left the bottom 64 lines empty in the start fly-over, where the HUD bar is not up yet) */
+    int rotary_diff;                              /* 1 = the ASCA-3 rotary register reads the counts since the last read (MAME's rotary_diff_r), not Angler
+                                                   * King's running count: Downhill Bikers' sub-CPU passes the byte on as the pedal speed (0x044034B0) --
+                                                   * a running count read as a speed that climbed and flipped to full reverse every 256 counts */
     int direct_prio;                              /* 1 = a DIRECT quad's word 1 bits 9-11 (MAME masks them off) move its priority by (bits - 4): higher = farther.
                                                    * Fitted to Downhill Bikers (the arcade footage): 7 on the backdrop, the title bars and the rider cards
                                                    * the 3D riders (priority 8) stand in front of; 4 on the HUD bar and the panels framing a model window,
@@ -173,6 +176,8 @@ typedef struct {
                                                    * offset and 2x brightness (Gunmen Wars: the namco ball / letters, matched to the arcade footage) */
     int (*wide_pillar)(void);                     /* optional: 1 = outside the in-game HUD (hud_wide_ok 0) the whole picture stays 4:3 in widescreen
                                                    * (Gunmen Wars: its attract fly-throughs are sets built only as far as the 4:3 camera sees) */        /* the widescreen HUD shift applies to this list? (NULL = always; Gunmen Wars: only with the in-game HUD up) */
+    void (*backup_ready)(void);                   /* optional: at power-on, after the backup RAM is loaded (or left blank): fill in what an operator would have
+                                                   * set up (Downhill Bikers: the handlebar centre of an uncalibrated board) */
     void (*menu_pages)(void);                     /* optional: add the game's own pages to the Esc menu (eng_ui_add_page), after Controls */
     const void *input;                            /* optional: the game's own controls (an ss22_input_game: rows, keys, the Controls page notes);
                                                    * NULL = the light-gun cabinet's (src/s23_input.c: trigger, pedal, reload) */

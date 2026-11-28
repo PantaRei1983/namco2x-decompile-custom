@@ -84,10 +84,16 @@ static uint8_t dh_asca_in(int n, int test_on)
 }
 
 /* the handlebar: a pad's left stick as it is (past a small dead zone); a key turns it steadily to that side and it springs back to the centre
- * at the same pace when let go. The pedals: a held key (or a pad button) pedals at a steady cadence; a pad's right trigger sets the cadence. */
+ * at the same pace when let go. The game subtracts the centre stored by the test menu's I/F INITIALIZE (backup RAM 0x06000004).
+ * The pedals: a held key (or a pad button) pedals at a steady cadence; a pad's right trigger sets the cadence. The board reads the counts
+ * since its last read (s23_game.rotary_diff) and the sub-CPU passes them on as the pedalling speed: 8 a frame reads 55 km/h 3.5 s after
+ * the GO and 84 at 4.5 s (the arcade footage: 76 and 80); from about 12 the speed is the game's top. */
 static SDL_GameController *pad;
 static int pad_x, pad_rt;                          /* the stick (-32768..32767) and the right trigger (0..32767) */
 static uint16_t bar = 0x8000;
+/* a key turns the bar to 3/4 of its travel (the game takes 0x1000 either side of the calibrated centre as dead, 0x1800 as a menu move):
+ * the whole travel at once spun the bike round; a pad's stick still reaches the ends */
+#define DH_KEY_LOCK 0x6000
 static int dh_pad_axis(SDL_GameControllerAxis ax)
 {
     if (!pad || !SDL_GameControllerGetAttached(pad)) {
@@ -105,25 +111,27 @@ static int dh_pad_axis(SDL_GameControllerAxis ax)
 }
 extern uint16_t s23_analog_in[8];
 extern uint16_t s23_rotary_in[2];
+extern float s23_rotary_rate[2];
 static void dh_controls_frame(void)
 {
     static int scripted = -1; if (scripted < 0) scripted = getenv("S23_ANALOG") != NULL;
     const uint16_t in = s23_inputs;
     if (!scripted) {
         const int l = (in & DH_IN_LEFT) != 0, r = (in & DH_IN_RIGHT) != 0;
-        int target = l != r ? (l ? 0x0000 : 0xFFFF) : pad_x ? 0x8000 + (int)((long)pad_x * 0x7FFF / 32767) : 0x8000;
+        int target = l != r ? (l ? 0x8000 - DH_KEY_LOCK : 0x8000 + DH_KEY_LOCK) : pad_x ? 0x8000 + (int)((long)pad_x * 0x7FFF / 32767) : 0x8000;
         if (target < 0) target = 0;
         if (target > 0xFFFF) target = 0xFFFF;
         if (pad_x && l == r) bar = (uint16_t)target;
-        else { int v = bar; const int step = 0x0C00; v += target > v ? (target - v < step ? target - v : step) : -(v - target < step ? v - target : step); bar = (uint16_t)v; }
+        else { int v = bar; const int step = 0x0800; v += target > v ? (target - v < step ? target - v : step) : -(v - target < step ? v - target : step); bar = (uint16_t)v; }
         s23_analog_in[6] = bar;
     }
     /* the crank: counts a frame (the encoder's running count, 8 bits on the board) */
-    int cadence = (in & DH_IN_PEDAL) ? 6 : 0;
-    if (pad_rt) cadence = 1 + pad_rt * 9 / 32767;
+    int cadence = (in & DH_IN_PEDAL) ? 8 : 0;
+    if (pad_rt) cadence = 1 + pad_rt * 13 / 32767;
     static int env = -2; if (env == -2) { const char *e = getenv("DH_PEDAL"); env = e ? atoi(e) : -1; }   /* tests: a fixed cadence */
     if (env >= 0) cadence = env;
     s23_rotary_in[0] = (uint16_t)(s23_rotary_in[0] + cadence);
+    s23_rotary_rate[0] = (float)cadence;            /* the board reads the counts since its last read (s23_game.rotary_diff) */
 }
 static uint16_t dh_analog(int ch)
 {
@@ -190,6 +198,18 @@ static int dh_mem_read(uint32_t p, int size, uint32_t *v)
  * course bar: on the board (the attract video) the label is over that strip, not dimmed by it */
 static int dh_over_text(int model) { return model == 7200 || model == 7201; }
 
+/* AN UNCALIBRATED HANDLEBAR: the game subtracts the centre stored by the test menu's I/F INITIALIZE ("KEEP HANDLEBAR CENTER AND PUSH SERVICE
+ * TO STORE THE RESULT": 0x80004060 writes "OK" at backup RAM 0x06000001 / 3 and the centre at 0x06000005 (high byte) / 7 (low); 0x80004F44
+ * reads it back at power-on). A blank backup RAM gave a centre of 0: the bar at rest read as full lock and the bike steered itself into
+ * the wall. A board without that mark starts with the centre at 0x8000, the resting value here; I/F INITIALIZE still stores a new one. */
+static void dh_backup_ready(void)
+{
+    uint8_t *s23_vram_ptr(uint32_t p);
+    uint8_t *b = s23_vram_ptr(0x06000000u);
+    if (!b || (b[1] == 'O' && b[3] == 'K')) return;
+    b[0] = 0; b[1] = 'O'; b[2] = 0; b[3] = 'K'; b[4] = 0; b[5] = 0x80; b[6] = 0; b[7] = 0x00;
+}
+
 const s23_game_t s23_game = {
     .title = "Downhill Bikers", .tag = "downhill", .window_title = "Downhill Bikers", .mame_set = "downhillu",
     .zip_help = "MAME's downhillu.zip (Downhill Bikers, US DH3 Ver. A) with its parent downhill.zip, and namco_asca3.zip",
@@ -197,6 +217,8 @@ const s23_game_t s23_game = {
     .io_asca3 = 1, .asca_in = dh_asca_in, .input = &dh_input, .mem_read = dh_mem_read, .over_text = dh_over_text,
     .direct_prio = 1,                             /* the rider cards behind the riders (include/s23_game.h) */
     .vp_clip_asym = 1,                            /* the race view down to the bottom line (include/s23_game.h) */
+    .backup_ready = dh_backup_ready,
+    .rotary_diff = 1,                             /* the pedal encoder: counts since the last read (include/s23_game.h) */
     .irq_prompt = 1,
     .twin = 0, .evo2 = 0,
     .clock = 169344000u,                          /* BUSCLOCK * 5 */

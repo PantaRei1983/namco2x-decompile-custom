@@ -457,6 +457,7 @@ int main(int argc, char **argv)
         { void s23_c422_gate(int (*)(const char *, const char *)); int s23_window_wait_pump(const char *, const char *), s23_window_active(void);
           s23_c422_gate(s23_window_active() ? s23_window_wait_pump : NULL); }    /* the twin-cabinet link: wait for the other one (our fork) */
         { void s23_backup_load(int); int s23_window_active(void); s23_backup_load(s23_window_active()); }
+        if (s23_game.backup_ready) s23_game.backup_ready();   /* (s23_game.h) */
     } else {
         snprintf(p, sizeof p, "%s.ram", argv[1]); if (!load(p, s23_ram, sizeof s23_ram)) return 1;
         snprintf(p, sizeof p, "%s.regs", argv[1]);
