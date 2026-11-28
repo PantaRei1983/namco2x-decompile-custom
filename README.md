@@ -102,7 +102,10 @@ grown into a way to **keep other Namco machines of that era running** with a mod
   default coin setting is 4 coins a credit (change it in the test menu's COIN OPTIONS).
   Fixed on the way: switch tables Ghidra missed (a crash at the first course preview), the C417 point-ROM read port (the game
   reads its model directory through it: every model was wrong), the C435 model blend factor is signed (the dust puffs were
-  screen-high slabs), the HUD glyph upload's time budget (the course preview had no text). Known: the initials on the
+  screen-high slabs), the HUD glyph upload's time budget (the course preview had no text), the pedals (the encoder is read
+  as the counts since the last read: the speed used to flip to full reverse every second), the handlebar centre of a new
+  backup RAM (the bar at rest read as full lock), the riders in front of their cards before the race, the start fly-over
+  down to the bottom of the screen. Known: the initials on the
   RANKING screen and the "ready" letters at the start are drawn with coloured noise instead of plain green.
 - **3D texture filter (Display > 3D texture filter)** for every textured game: **Off, Bilinear, Sharp bilinear, Trilinear,
   Sharp trilinear**, with **anisotropic filtering 2x / 4x / 8x / 16x** in the trilinear modes. Only the 3D polygons are
