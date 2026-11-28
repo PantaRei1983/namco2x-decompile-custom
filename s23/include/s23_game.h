@@ -86,6 +86,10 @@ typedef struct {
     int shade_full;                               /* 1 = a vertex shade may brighten up to 255 / 64 (MAME's clamp; 0x40 = unity) instead of stopping at 1.0:
                                                    * Downhill Bikers' sky dome brightens its rim (shade 0xFF) to the pale blue of the horizon strip below it --
                                                    * stopped at 1.0 the dome's cloudy edge ran in a hard line across the sky */
+    int prio_vpp;                                 /* 1 = a key above the priority: a model's viewport state (0x46) word 3, low 3 bits, higher = farther; every
+                                                   * direct quad counts as 4 (the usual 0x24). Downhill Bikers' CONTROLS pages: the race clip in its window
+                                                   * (0x20) is over the panels framing the mannequin's view, the mannequin (0x24) under them and over the
+                                                   * backdrop -- by priority alone the panels (6) hid the clip (8): the user's 4:17 of the attract footage */
     int direct_prio;                              /* 1 = a DIRECT quad's word 1 bits 9-11 (MAME masks them off) move its priority by (bits - 4): higher = farther.
                                                    * Fitted to Downhill Bikers (the arcade footage): 7 on the backdrop, the title bars and the rider cards
                                                    * the 3D riders (priority 8) stand in front of; 4 on the HUD bar and the panels framing a model window,

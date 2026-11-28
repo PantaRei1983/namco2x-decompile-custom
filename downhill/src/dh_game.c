@@ -229,9 +229,11 @@ static void dh_list_hook(void *lv)
     for (int i = 0; i < l->count; i++) {
         const s23_render_entry *e = &l->e[i];
         if (e->type != S23_RE_DIRECT) continue;
-        if (e->d[1] == 0x0000 && (e->d[2] == 0xCC01 || e->d[2] == 0xA509)) panels++;
-        else if (e->d[1] == 0x0F00 && e->d[2] == 0xE10A) card++;
-        else if (!(e->d[1] == 0x0FFF && e->d[0] == 0x0FF0)) other++;
+        int x0 = 9999, x1 = -9999;                      /* the quad's screen columns (each corner: u, v, x, y, ...) */
+        for (int v = 0; v < 4; v++) { const int x = (int16_t)e->d[4 + v * 6 + 2] + 320; if (x < x0) x0 = x; if (x > x1) x1 = x; }
+        if (e->d[1] == 0x0000 && x0 == 16 && x1 == 336) panels++;          /* the left half: name card, bike panel (any rider) */
+        else if (e->d[1] == 0x0F00 && x0 == 336 && x1 == 624) card++;     /* the rider's card */
+        else if (!(e->d[1] == 0x0FFF && e->d[0] == 0x0FF0)) other++;     /* (the backdrop) */
     }
     if (panels) {                                       /* the bio's first frames: keep its quads (the panels and the backdrop) */
         nkeep = 0;
@@ -251,6 +253,8 @@ const s23_game_t s23_game = {
     .zip_help = "MAME's downhillu.zip (Downhill Bikers, US DH3 Ver. A) with its parent downhill.zip, and namco_asca3.zip",
     .zips = zips, .nzips = (int)(sizeof zips / sizeof zips[0]), .chips = chips, .nchips = (int)(sizeof chips / sizeof chips[0]),
     .io_asca3 = 1, .asca_in = dh_asca_in, .input = &dh_input, .mem_read = dh_mem_read, .over_text = dh_over_text,
+    .prio_vpp = 1,                                /* the CONTROLS pages' race clip over the frame (include/s23_game.h) */
+    .no_depth = 1,                                /* Display > Depth not offered: no change here, and its bands are 7 bits */
     .direct_prio = 1,                             /* the rider cards behind the riders (include/s23_game.h) */
     .vp_clip_asym = 1,                            /* the race view down to the bottom line (include/s23_game.h) */
     .backup_ready = dh_backup_ready, .list_hook = dh_list_hook,

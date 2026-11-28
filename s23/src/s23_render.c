@@ -182,6 +182,8 @@ static int eff_seg(const s23_render_entry *e)
     return seg_eff[s] > 7 ? 7 : seg_eff[s];
 }
 
+/* (s23_game.h prio_vpp) the key above the priority (bits 28-30, higher = farther): a model's viewport word 3, low 3 bits; a direct quad is 4 */
+static uint32_t vpp_key(const s23_render_entry *e) { return (uint32_t)(e->type == S23_RE_DIRECT ? 4 : e->vp_prio & 7) << 28; }
 static int finish(poly *p, const s23_render_entry *e, int hsort, uint32_t polyshift, int shift_bit, uint32_t shift_mask_lo, uint32_t shift_sign)
 {
     { static int vh = -1; if (vh < 0) { S23_SS_ENV(vh); const char *ev = getenv("S23_VPHIDE"); vh = ev ? atoi(ev) : s23_game.vp_hide0; }   /* (s23_game.h vp_hide0) */
@@ -234,7 +236,8 @@ static int finish(poly *p, const s23_render_entry *e, int hsort, uint32_t polysh
     if (zsort < 0) zsort = 0;
     if (zsort > 0x1FFFFF) zsort = 0x1FFFFF;
     p->zkey = (uint32_t)zsort | (uint32_t)ap << 21;
-    if (seg_mode()) p->zkey |= (uint32_t)(7 - eff_seg(e)) << 25;   /* (s23_game.h seg_order) a later stretch of the list draws over an earlier one
+    if (s23_game.prio_vpp) p->zkey |= vpp_key(e);
+    else if (seg_mode()) p->zkey |= (uint32_t)(7 - eff_seg(e)) << 25;   /* (s23_game.h seg_order) a later stretch of the list draws over an earlier one
                                                    * (bits 25-27: the priority can reach 13 = bits 21-24; the band zkey >> 21 stays under 128) */
     { static int vm = -1; if (vm < 0) { S23_SS_ENV(vm); const char *ev = getenv("S23_VPPRIO"); vm = ev ? atoi(ev) : s23_game.vp_front0 ? 4 : 0; }
       /* (s23_game.h vp_front0) $S23_VPPRIO: 4 = the viewport word's low 3 bits as the first key, lower in front (Panic Park), 5 = only 0 in front */
@@ -455,7 +458,8 @@ static void render_direct(const s23_render_entry *e)
         if (zsort < 0) zsort = 0;
         if (zsort > 0x1FFFFF) zsort = 0x1FFFFF;
         p->zkey = (uint32_t)zsort | (uint32_t)ap << 21; p->index = (uint32_t)GNPOLY;
-        if (seg_mode()) p->zkey |= 7u << 25;
+        if (s23_game.prio_vpp) p->zkey |= vpp_key(e);
+        else if (seg_mode()) p->zkey |= 7u << 25;
         { static int vm = -1; if (vm < 0) { S23_SS_ENV(vm); const char *ev = getenv("S23_VPPRIO"); vm = ev ? atoi(ev) : s23_game.vp_front0 ? 4 : 0; } if (vm == 4 || vm == 5 || s23_game.win_layer) p->zkey |= 7u << 25; }   /* (the direct buffer: behind every model, as before)   /* a direct polygon (the CPU's own buffer, not the command list): with the first stretch -- Panic Park's
                                                    * full-screen backdrop quad (priority 13) came in mid-list and covered the namco logo and the title */
         p->stencil = 0; p->color_base = d[2] & 0x7F00;
