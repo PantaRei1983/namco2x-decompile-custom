@@ -77,6 +77,13 @@ typedef struct {
                                                    * practice road's volcano, behind the castle gate as in TeknoParrot), -500 (the Panic King cans' score
                                                    * digits, in front of the can), -5000 (the gate's sign), -23000 (the title's PANIC PARK letters, in front
                                                    * of the island). Read unsigned (add, scale) each got one scene wrong ($S23_ZOFFMODE) */
+    int vp_clip_asym;                             /* 1 = the clip window's bottom edge is the C435 clip set's own bottom plane, not the mirror of the top one
+                                                   * (Downhill Bikers: the race view is centred 32 lines up, 208 lines above it and 272 below -- MAME's
+                                                   * symmetric window left the bottom 64 lines empty in the start fly-over, where the HUD bar is not up yet) */
+    int direct_prio;                              /* 1 = a DIRECT quad's word 1 bits 9-11 (MAME masks them off) move its priority by (bits - 4): higher = farther.
+                                                   * Fitted to Downhill Bikers (the arcade footage): 7 on the backdrop, the title bars and the rider cards
+                                                   * the 3D riders (priority 8) stand in front of; 4 on the HUD bar and the panels framing a model window,
+                                                   * which stay over the 3D view; 0 on the message box and the arrows */
     int vp_front0;                                /* 1 = the viewport state's (0x46) word 3, low 3 bits, is a PRIORITY above depth: lower draws in front (MAME: unused).
                                                    * Panic Park: 7 the scene, 5 the Panic King intro's START button (over the torch statue), 3 a mini-game's timer,
                                                    * 1 its score / lives can (over the flames of Fire Panic), 0 the PANIC PARK plate (over the monitor's NEEDED

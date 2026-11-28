@@ -414,7 +414,7 @@ static int fill_vertices(const s23_built *b)
         const s23_poly *p = &b->polys[b->order[i]];
         vstart[i] = (int)((o - verts) / VFLOATS);
         const int cl = (320 - p->vp_size_x) + p->vp_offset_x, cr = (320 + p->vp_size_x) + p->vp_offset_x;
-        const int ct = (240 - p->vp_size_y) - p->vp_offset_y, cb = (240 + p->vp_size_y) - p->vp_offset_y;
+        const int ct = (240 - p->vp_size_y) - p->vp_offset_y, cb = (240 + p->vp_size_y) - p->vp_offset_y + p->vp_ext_y;
         /* widescreen (Hor+): a viewport that fills the 4:3 screen fills the wide one -- same camera, more world at the sides */
         const int full = ex && cl <= 0 && cr >= 640 && !p->clip43;
         static int wsl[16], wsn = -1; if (wsn < 0) { wsn = 0; const char *ew = getenv("S23_WIDESTRETCH"); while (ew && *ew && wsn < 16) { wsl[wsn++] = atoi(ew); ew = strchr(ew, ','); if (ew) ew++; } }   /* tests: model numbers */

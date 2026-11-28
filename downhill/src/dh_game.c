@@ -195,6 +195,8 @@ const s23_game_t s23_game = {
     .zip_help = "MAME's downhillu.zip (Downhill Bikers, US DH3 Ver. A) with its parent downhill.zip, and namco_asca3.zip",
     .zips = zips, .nzips = (int)(sizeof zips / sizeof zips[0]), .chips = chips, .nchips = (int)(sizeof chips / sizeof chips[0]),
     .io_asca3 = 1, .asca_in = dh_asca_in, .input = &dh_input, .mem_read = dh_mem_read, .over_text = dh_over_text,
+    .direct_prio = 1,                             /* the rider cards behind the riders (include/s23_game.h) */
+    .vp_clip_asym = 1,                            /* the race view down to the bottom line (include/s23_game.h) */
     .irq_prompt = 1,
     .twin = 0, .evo2 = 0,
     .clock = 169344000u,                          /* BUSCLOCK * 5 */

@@ -42,7 +42,7 @@ static uint16_t absolute_priority, model_blend_factor, light_power, light_ambien
 static uint32_t vp_set_at, null_at;             /* window_memory: (frame + 1) * 256 + stretch of the last viewport state sent before any null model, of the last null model */
 static int32_t zoff; static uint16_t vp_prio;     /* state type 9's depth (words 15-16, s23_game.zoff_state); the viewport state's word 3 (s23_game.vp_front0) */
 static int16_t tx, ty;
-static int16_t vp_offset_x, vp_offset_y, vp_size_x, vp_size_y;
+static int16_t vp_offset_x, vp_offset_y, vp_size_x, vp_size_y, vp_ext_y;
 static float clip_data[24]; static int clip_line;
 static uint16_t direct_buf[28]; static int direct_pos, direct_nonempty, direct_open;
 s23_render_list s23_render[2];
@@ -76,7 +76,7 @@ static s23_render_entry *new_entry(int type)
     e->type = type;
     e->absolute_priority = absolute_priority;
     e->light_power = light_power; e->light_ambient = light_ambient;
-    e->vp_size_x = vp_size_x; e->vp_size_y = vp_size_y; e->vp_offset_x = vp_offset_x; e->vp_offset_y = vp_offset_y;
+    e->vp_size_x = vp_size_x; e->vp_size_y = vp_size_y; e->vp_offset_x = vp_offset_x; e->vp_offset_y = vp_offset_y; e->vp_ext_y = vp_ext_y;
     e->vp_fov = clip_data[23];
     e->seg = (uint8_t)(s23_c435_seg < 255 ? s23_c435_seg : 255);
     e->zoff = zoff; e->vp_prio = vp_prio;
@@ -220,10 +220,16 @@ static void state_set(uint16_t type, const uint16_t *p, uint16_t header)
             const float ny = a9 > 0.f ? a10 / a9 : a10, nx = a0 > 0.f ? a2 / a0 : a2;
             vp_size_y = (int16_t)(ny * a23 + 0.5f);
             vp_size_x = (int16_t)(nx * a23 + 0.5f);
+            vp_ext_y = 0;
+            if (s23_game.vp_clip_asym) {                  /* (s23_game.h) the bottom plane's own distance from the centre line */
+                const float a13 = clip_data[13] < 0 ? -clip_data[13] : clip_data[13], a14 = clip_data[14] < 0 ? -clip_data[14] : clip_data[14];
+                const int yb = (int)((a13 > 0.f ? a14 / a13 : a14) * a23 + 0.5f);
+                if (yb > vp_size_y && yb < 1024) vp_ext_y = (int16_t)(yb - vp_size_y);
+            }
         } else if (clip_line == 0 && (clip_data[9] > 1.5f || clip_data[9] < -1.5f)) {
             /* a CLOSED window: unnormalised planes with no depth term (Panic Park's RULE monitor shutting: top y <= 0, bottom y >= 0, fov 1) --
              * nothing of it shows. MAME keeps the last viewport, and the monitor's chick animation filled the screen over the roulette */
-            vp_size_x = vp_size_y = 0;
+            vp_size_x = vp_size_y = 0; vp_ext_y = 0;
         }
         /* the frame's MODEL view (s23_game.model_fov_max): the largest projection scale among its clip sets, leaving out the plain 90-degree
          * one (scale 320) whenever there is another -- with its viewport size: Gunmen Wars' match end shrinks that set (scale and size

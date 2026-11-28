@@ -254,7 +254,7 @@ static int finish(poly *p, const s23_render_entry *e, int hsort, uint32_t polysh
       else if (vm == 5 && (e->vp_prio & 7) == 0) layer = 6;
       if (vm != 4 && (wl || vm == 5)) p->zkey |= (uint32_t)(7 - layer) << 25; }
     p->index = (uint32_t)GNPOLY;
-    p->vp_size_x = e->vp_size_x; p->vp_size_y = e->vp_size_y; p->vp_offset_x = e->vp_offset_x; p->vp_offset_y = e->vp_offset_y;
+    p->vp_size_x = e->vp_size_x; p->vp_size_y = e->vp_size_y; p->vp_offset_x = e->vp_offset_x; p->vp_offset_y = e->vp_offset_y; p->vp_ext_y = e->vp_ext_y;
     p->clip43 = e->clip43;
     p->entry = (int)(e - FS->list.e); p->nodepth = 0; p->flat = e->type != S23_RE_MODEL; p->model = e->type == S23_RE_MODEL ? e->model : -1; p->role = p->model >= 0 && s23_game.depth_role ? s23_game.depth_role(p->model) : 0;
     return 1;
@@ -451,6 +451,7 @@ static void render_direct(const s23_render_entry *e)
         int zsort = 0, ap = e->absolute_priority & 7;
         if (polyshift >> 21 & 1) zsort = (int)(polyshift & 0x1FFFFF);
         else { zsort += (polyshift >> 17 & 1) ? (int)(polyshift | 0xFFFC0000u) : (int)(polyshift & 0x1FFFF); ap += (int)((polyshift & 0x1C0000) >> 18); }
+        if (s23_game.direct_prio) { ap += ((d[1] >> 9) & 7) - 4; if (ap < 0) ap = 0; if (ap > 15) ap = 15; }   /* (s23_game.h direct_prio) */
         if (zsort < 0) zsort = 0;
         if (zsort > 0x1FFFFF) zsort = 0x1FFFFF;
         p->zkey = (uint32_t)zsort | (uint32_t)ap << 21; p->index = (uint32_t)GNPOLY;
@@ -460,7 +461,7 @@ static void render_direct(const s23_render_entry *e)
         p->stencil = 0; p->color_base = d[2] & 0x7F00;
         p->tbase = (d[2] & 0xF) << 12 | ((d[2] >> 7) & 1) << 16;
         p->cmode = (d[2] & 0x70) >> 4;
-        p->vp_size_x = e->vp_size_x; p->vp_size_y = e->vp_size_y; p->vp_offset_x = e->vp_offset_x; p->vp_offset_y = e->vp_offset_y;
+        p->vp_size_x = e->vp_size_x; p->vp_size_y = e->vp_size_y; p->vp_offset_x = e->vp_offset_x; p->vp_offset_y = e->vp_offset_y; p->vp_ext_y = 0;
         p->clip43 = 0; p->boost = 0;
         p->entry = (int)(e - FS->list.e); p->model = -1; p->role = 0; p->flat = 1;
         effects(p, (d[2] >> 8) & 0x7F, 0, 0, (d[2] >> 15) & 1);
@@ -515,7 +516,7 @@ static int seamtest = -1;                                   /* $S23_SEAMTEST=1: 
 static void span(const poly *p, int y, int x0, int x1, const float *s, const float *d)
 {
     const int clip_left = (320 - p->vp_size_x) + p->vp_offset_x, clip_right = (320 + p->vp_size_x) + p->vp_offset_x;
-    const int clip_top = (240 - p->vp_size_y) - p->vp_offset_y, clip_bottom = (240 + p->vp_size_y) - p->vp_offset_y;
+    const int clip_top = (240 - p->vp_size_y) - p->vp_offset_y, clip_bottom = (240 + p->vp_size_y) - p->vp_offset_y + p->vp_ext_y;
     const int oy = y + clip_top;
     if (oy < 0 || oy >= 480 || oy < clip_top || oy >= clip_bottom) return;
     uint32_t *dest = fb + oy * 640; uint8_t *pm = prio + oy * 640;
