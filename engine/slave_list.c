@@ -138,10 +138,13 @@ int eng_walk_list(eng_word_fn pw, const eng_list_cfg *cfg, geo_quad_cb cb, void 
                                                 (int64_t)m[r][1] * viewq[1][c] +
                                                 (int64_t)m[r][2] * viewq[2][c]) >> 15);
                 { static int q15 = -1; if (q15 < 0) { const char *e = getenv("ENG_GEO_Q15"); q15 = e && *e == '1'; }   /* ENG_GEO_Q15=1: Q15 only, as before */
-                  gv.mh_on = !q15;
+                  gv.mh_on = !q15 && !cfg->geo_q15;
                   for (int r = 0; r < 3; r++)                 /* and at full precision (geo_hw.h mh): MAME's float product */
                       for (int c = 0; c < 3; c++)
-                          gv.mh[r][c] = (int64_t)m[r][0] * viewq[0][c] + (int64_t)m[r][1] * viewq[1][c] + (int64_t)m[r][2] * viewq[2][c]; }
+                          gv.mh[r][c] = (int64_t)m[r][0] * viewq[0][c] + (int64_t)m[r][1] * viewq[1][c] + (int64_t)m[r][2] * viewq[2][c];
+                  gv.th_on = gv.mh_on;                        /* the translation too, not floored to a unit first */
+                  for (int c = 0; c < 3; c++)
+                      gv.th[c] = ((int64_t)t[0] * viewq[0][c] + (int64_t)t[1] * viewq[1][c] + (int64_t)t[2] * viewq[2][c]) * 32768; }
                 for (int c = 0; c < 3; c++)
                     gv.t[c] = (int32_t)(((int64_t)t[0] * viewq[0][c] +
                                          (int64_t)t[1] * viewq[1][c] +

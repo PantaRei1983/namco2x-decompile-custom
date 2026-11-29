@@ -2320,6 +2320,34 @@ static void geohw_view_matrix(int32_t m[3][3])
 }
 
 
+/* THE SAME VIEW AT FULL PRECISION: the same Q15 sines and cosines, the products not truncated back to Q15 at each step (geo_hw.h
+ * mh -- MAME multiplies its matrices in float). Units as geohw_view_matrix's (0x7FFF = 1). */
+static void geohw_view_matrix_d(double m[3][3])
+{
+    extern intptr_t _W[];
+    int32_t sh, ch, sp, cp, sr, cr;
+    q15_sincos((int32_t)(_W[0x0CEC] & 0xFFFF), &sh, &ch);
+    q15_sincos((int32_t)(_W[0x0CE8] & 0xFFFF), &sp, &cp);
+    q15_sincos((int32_t)(_W[0x0CF0] & 0xFFFF), &sr, &cr);
+    double y[3][3] = {{ ch, 0, -sh }, { 0, 0x7FFF, 0 }, { sh, 0, ch }};
+    double p[3][3] = {{ 0x7FFF, 0, 0 }, { 0, cp, sp }, { 0, -sp, cp }};
+    double r[3][3] = {{ cr, sr, 0 }, { -sr, cr, 0 }, { 0, 0, 0x7FFF }};
+    double yp[3][3];
+    for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++)
+        yp[i][j] = (y[i][0] * p[0][j] + y[i][1] * p[1][j] + y[i][2] * p[2][j]) / 32768.0;
+    { const char *e = getenv("PROPCYCL_NO_ROLL");
+      if (e && *e != '0') { memcpy(m, yp, sizeof yp); return; } }
+    for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++)
+        m[i][j] = (yp[i][0] * r[0][j] + yp[i][1] * r[1][j] + yp[i][2] * r[2][j]) / 32768.0;
+}
+static void d_mul3(const double a[3][3], const double b[3][3], double o[3][3])   /* o = a . b / 32768 (o may not alias) */
+{
+    for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++)
+        o[i][j] = (a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j]) / 32768.0;
+}
+static void d_ident(double m[3][3], double v) { memset(m, 0, 9 * sizeof(double)); m[0][0] = m[1][1] = m[2][2] = v; }
+static void d_from_i(double d[3][3], const int32_t m[3][3]) { for (int i = 0; i < 9; i++) d[i / 3][i % 3] = m[i / 3][i % 3]; }
+
 /* Q15 axis rotations in the oracle's m[src][dst] convention (row-vector:
  * v' = v . M, i.e. vx = x*m[0][0] + y*m[1][0] + z*m[2][0]). */
 static void q15_mul3(const int32_t a[3][3], const int32_t b[3][3], int32_t o[3][3])
@@ -2770,6 +2798,10 @@ static void render_object_hw_rot(int code, float px, float py, float pz,
       } }
     geo_view gv;
     memset(&gv, 0, sizeof gv);
+    /* dm / dview: gv.m and gv.viewq at full precision, built step for step beside them (geo_hw.h mh). The Q15/2.14 matrix stepped a
+     * bit at a time while the camera turned and big models -- the terrain chunks -- shook; ENG_GEO_Q15=1 keeps the Q15 path alone */
+    double dm[3][3], dview[3][3];
+    static int geo_q15 = -1; if (geo_q15 < 0) { const char *e = getenv("ENG_GEO_Q15"); geo_q15 = e && *e == '1'; }
     gv.objectshift = g_no_objshift ? 0 : g_obj_shift;   /* see g_obj_shift */
     /* PROPCYCL_GEO_IDENTITY=1: bisect the camera matrix out of the picture.
      * The gate proves the cull logic is right under identity (28/28 vs the
@@ -2777,8 +2809,9 @@ static void render_object_hw_rot(int code, float px, float py, float pz,
      * camera matrix culls 80%, the matrix is the fault. */
     { const char *e = getenv("PROPCYCL_GEO_IDENTITY");
       if (e && *e != '0') { memset(gv.m, 0, sizeof gv.m);
-          gv.m[0][0] = gv.m[1][1] = gv.m[2][2] = 0x7FFF; }
-      else geohw_view_matrix(gv.m); }
+          gv.m[0][0] = gv.m[1][1] = gv.m[2][2] = 0x7FFF; d_ident(dm, 0x7FFF); }
+      else { geohw_view_matrix(gv.m); geohw_view_matrix_d(dm); } }
+    memcpy(dview, dm, sizeof dm);
 
     /* Lighting for the live path.
      *
@@ -2867,12 +2900,14 @@ static void render_object_hw_rot(int code, float px, float py, float pz,
         memset(gv.m, 0, sizeof gv.m);
         gv.m[0][0] = gv.m[1][1] = gv.m[2][2] = 0x7FFE;
         memcpy(gv.viewq, gv.m, sizeof gv.viewq);
+        d_ident(dm, 0x7FFE); d_ident(dview, 0x7FFE);
     } else if (plain_viewport()) {
         /* identity camera for a viewport the game never points a camera at
          * -- see plain_viewport(). MAME's records carry 0x7FFE / 0x7FFC. */
         memset(gv.m, 0, sizeof gv.m);
         gv.m[0][0] = gv.m[1][1] = gv.m[2][2] = 0x7FFE;
         memcpy(gv.viewq, gv.m, sizeof gv.viewq);
+        d_ident(dm, 0x7FFE); d_ident(dview, 0x7FFE);
     }
     /* object rotation first, then the view: v . (Robj . Rview) */
     if (rot || g_prebuilt_rot) {
@@ -2882,6 +2917,7 @@ static void render_object_hw_rot(int code, float px, float py, float pz,
                                   g_rot_ord_override >= 0 ? g_rot_ord_override : g_euler_8002);
         q15_mul3(ro, gv.m, comb);
         memcpy(gv.m, comb, sizeof comb);
+        { double dro[3][3], dc[3][3]; d_from_i(dro, ro); d_mul3(dro, dm, dc); memcpy(dm, dc, sizeof dc); }
         { static int md = 0; if (md < 2) { md++;
             if (propcycl_verbose()) printf("  [MATDBG] composed m=[%d %d %d | %d %d %d | %d %d %d]\n",
                    gv.m[0][0],gv.m[0][1],gv.m[0][2],
@@ -2975,6 +3011,18 @@ static void render_object_hw_rot(int code, float px, float py, float pz,
                 int64_t acc = 0;
                 for (int k = 0; k < 3; k++) acc += (int64_t)pv[k] * (gv.viewq[k][j] >> 1);
                 gv.t[j] = (int32_t)(acc >> 14);
+            }
+            /* with the vertices at full precision (geo_hw.h mh) the translation goes in at the same precision, through the exact view
+             * halved -- the very Q30 integers a terrain chunk's own matrix holds -- times 2P: a corner two chunks share is then the
+             * same exact sum from either chunk (geo_hw.h th), so no seam opens */
+            if (!geo_q15) {
+                int64_t hv[3][3];
+                for (int r = 0; r < 3; r++) for (int c = 0; c < 3; c++) hv[r][c] = llround(dview[r][c] * 0.5 * 32768.0);
+                gv.th_on = 1;
+                for (int j = 0; j < 3; j++) {
+                    gv.th[j] = 2 * ((int64_t)pv[0] * hv[0][j] + (int64_t)pv[1] * hv[1][j] + (int64_t)pv[2] * hv[2][j]);
+                    gv.t[j] = (int32_t)(gv.th[j] >> 30);
+                }
             }
         }
     }
@@ -3130,6 +3178,7 @@ static void render_object_hw_rot(int code, float px, float py, float pz,
               out[r][c] = (int32_t)(acc >> 15);
           }
           for (r = 0; r < 3; r++) for (c = 0; c < 3; c++) gv.m[r][c] = out[r][c];
+          { double dn[3][3]; for (r = 0; r < 3; r++) for (c = 0; c < 3; c++) dn[r][c] = N[r][c]; d_mul3(dn, dview, dm); }
           /* MEASURED: the halving is still required. Skipping it put the
            * shadow at exactly 2x MAME's width (274 against 136) -- the same
            * Q15 -> 2.14 factor the register records for every other object.
@@ -3149,18 +3198,29 @@ static void render_object_hw_rot(int code, float px, float py, float pz,
               out[r][c] = (int32_t)(acc >> 15);
           }
           for (r = 0; r < 3; r++) for (c = 0; c < 3; c++) gv.m[r][c] = out[r][c];
+          { double dn[3][3], dc[3][3]; for (r = 0; r < 3; r++) for (c = 0; c < 3; c++) dn[r][c] = N[r][c];
+            if (g_nmat_order & 1) d_mul3(dm, dn, dc); else d_mul3(dn, dm, dc);
+            memcpy(dm, dc, sizeof dc); }
       }
-      else if (g_obj_scale != 0x7FFF)
+      else if (g_obj_scale != 0x7FFF) {
           for (r = 0; r < 3; r++) for (c = 0; c < 3; c++)
               gv.m[r][c] = (int32_t)(((int64_t)gv.m[r][c] * g_obj_scale) >> 15);
-      if (!nmat_done)
+          for (r = 0; r < 3; r++) for (c = 0; c < 3; c++) dm[r][c] = dm[r][c] * g_obj_scale / 32768.0;
+      }
+      if (!nmat_done) {
           for (r = 0; r < 3; r++) for (c = 0; c < 3; c++)
               gv.m[r][c] >>= 1;                  /* Q15 -> 2.14 */
+          for (r = 0; r < 3; r++) for (c = 0; c < 3; c++) dm[r][c] *= 0.5;
+      }
       { static int msdone; static double ms; static int mshave;
         if (!msdone) { msdone = 1; const char *e = getenv("PROPCYCL_LIVE_MSCALE");
                        if (e) { ms = atof(e); mshave = 1; } }
-        if (mshave) for (r = 0; r < 3; r++) for (c = 0; c < 3; c++)
-            gv.m[r][c] = (int32_t)(gv.m[r][c] * 2.0 * ms); } }
+        if (mshave) for (r = 0; r < 3; r++) for (c = 0; c < 3; c++) {
+            gv.m[r][c] = (int32_t)(gv.m[r][c] * 2.0 * ms); dm[r][c] *= 2.0 * ms; } }
+      if (!geo_q15) {                            /* the vertices through the full-precision matrix (geo_hw.h mh, Q30) */
+          gv.mh_on = 1;
+          for (r = 0; r < 3; r++) for (c = 0; c < 3; c++) gv.mh[r][c] = llround(dm[r][c] * 32768.0);
+      } }
     /* THE FOCAL LENGTH COMES FROM THE VIEWPORT'S OWN BLOCK. The CPU keeps one
      * 0x80-byte block per viewport below each command list (dsp_w32 in
      * propcycl.h) whose zoom word at +0x38 is the HALF FIELD OF VIEW in 1/64

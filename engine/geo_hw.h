@@ -81,6 +81,10 @@ typedef struct {
      * while the camera moved, in MAME smooth. 0 (a memset view): the Q15 m[][] as before. */
     int64_t mh[3][3];
     int     mh_on;
+    /* and the translation in the same Q30 units (th_on): added before the shift, so a corner two models share -- Prop Cycle's
+     * terrain chunks, each transformed from its own centre -- comes out as the same exact sum from either one, no seam */
+    int64_t th[3];
+    int     th_on;
     int32_t t[3];          /* translation, view space */
     int32_t zoom_mant;     /* focal length mantissa (1920 = the game's 0x780) */
     int     zoom_shift;    /* right shift paired with the mantissa */
