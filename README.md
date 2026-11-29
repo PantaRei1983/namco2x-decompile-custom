@@ -1,13 +1,13 @@
 
-# [Namco 2x version 0.10.4f](https://github.com/PantaRei1983/namco2x-decompile-custom/releases/tag/v0.10.4f): Arcade Custom Decompiled Version with various game fixes made by [LuKa-86](https://github.com/LuKa-86) and me, plus Ridge Racer full decompiled and advanced texture filtering (bilinear/sharp bilinear/trilinear or sharp trilinear+anisotropic 2x-4x-8x-16x) made by [PantaRei1983](https://github.com/PantaRei1983), aka myself, with Claude Opus 5.5 Support.
+# [Namco 2x version 0.10.5f](https://github.com/PantaRei1983/namco2x-decompile-custom/releases/tag/v0.10.5f): Arcade Custom Decompiled Version with various game fixes made by [LuKa-86](https://github.com/LuKa-86) and me, plus Ridge Racer, Panic Park and Downhill Bikers full decompiled and advanced texture filtering (bilinear/sharp bilinear/trilinear or sharp trilinear+anisotropic 2x-4x-8x-16x) made by myself with AI Claude Opus 5.5 Support.
 
 **A fork of [namco22-decompile](https://github.com/spacestate1/namco22-decompile) by
-[spacestate1](https://github.com/spacestate1), made to keep real arcade cabinets running.**
+[spacestate1](https://github.com/spacestate1).**
 
 namco22-decompile rebuilds Namco's 1990s 3d arcade games (System 21, 22, Gorgon and 23) so they run natively on a PC. All of that
 work is spacestate1's. The [LuKa-86](https://github.com/LuKa-86/polygonizer-arcade-lan)'s fork puts those games into real cabinets: a PC in place of the original boards, the
 cabinets linked over a wired network the way the boards were linked by their cable, starting by themselves when the
-cabinet is switched on, added full decompiled version of two Namco Gorgon (early System 23 family) games (Rapid River and Final Furlong), one new System 23 game (Gunmen Wars), all other Super System 22 games (Air Combat 22, Alpine Racer, Alpine Racer 2, Alpine Surfer, Aqua Jet, Cyber Cycles) and one new System 22 game (Ace Driver: Victory Lap). My fork added a full decompiled version of Ridge Racer (based on latest "ridgerac" main romset of MAME v0.289), a full decompiled version of Panic Park (based on latest "panicprk" main romset of MAME v0.289), various game fixes (especially on Prop Cycle, that now have full attract mode and correct replay working) and introduce new filter options on texture game (bilinear/sharp bilinear/trilinear or sharp trilinear+anisotropic 2x-4x-8x-16x). In this fork all Namco System 22/Super System 22 games and Namco Gorgon/System 22.5 are decompiled! Huge respect and thanks to spacestate1 and LuKa-86; please star and support
+cabinet is switched on, added full decompiled version of two Namco Gorgon (early System 23 family) games (Rapid River and Final Furlong), one new System 23 game (Gunmen Wars), all other Super System 22 games (Air Combat 22, Alpine Racer, Alpine Racer 2, Alpine Surfer, Aqua Jet, Cyber Cycles) and one new System 22 game (Ace Driver: Victory Lap). My fork added a full decompiled version of Ridge Racer (based on latest "ridgerac" main romset of MAME v0.289), a full decompiled version of Panic Park (based on latest "panicprk" main romset of MAME v0.289), a full decompiled version of Downhill Bikers (based on latest "downhillu" + "downhill" main romset of MAME v0.289), various game fixes (especially on Prop Cycle, that now have full attract mode and correct replay working) and introduce new filter options on texture game (bilinear/sharp bilinear/trilinear or sharp trilinear+anisotropic 2x-4x-8x-16x). In this fork all Namco System 22/Super System 22 games and Namco Gorgon/System 22.5 are decompiled! Huge respect and thanks to spacestate1 and LuKa-86; please star and support
 [the original project](https://github.com/spacestate1/namco22-decompile), and use it for playing at home or online.
 
 **You need your own copy of the games.** This repository contains no ROMs or game data.
@@ -16,7 +16,7 @@ cabinet is switched on, added full decompiled version of two Namco Gorgon (early
 
 The original boards in these cabinets are 25 to 30 years old. They fail, spares are scarce, and a linked set is only as
 good as its weakest board. The LuKa-86's project started as a way to **restore a 4-player linked Tokyo Wars set-up** and has
-grown into a way to **keep other Namco machines of that era running** with a modern PC in each cabinet. My project starts as a way to **fix some bugs present in the original repo (especially Prop Cycle)**, try to decompile new games on these system ( Ridge Racer and Panic Park at the moment) and added **new graphics options likes texture and Sprite 2d effects filtering**.
+grown into a way to **keep other Namco machines of that era running** with a modern PC in each cabinet. My project starts as a way to **fix some bugs present in the original repo (especially Prop Cycle)**, try to decompile new games on these system (Ridge Racer, Panic Park and Downhill Bikers at the moment) and added **new graphics options likes texture and Sprite 2d effects filtering**.
 
 
 > **Project status:** a hobby project, with no regular updates or support.
@@ -90,7 +90,7 @@ grown into a way to **keep other Namco machines of that era running** with a mod
   <img width="80%" alt="Balloon Panic Stage" src="docs/images/panicpark_balloon_panic_stage_widescreen.png" />
   <img width="80%" alt="Ring Panic Stage" src="docs/images/panicpark_ring_panic_stage_widescreen.png" />
   </p>
-- **Downhill Bikers (new port, System 23) -- work in progress, playable:** boots, runs the whole attract mode (title, How to
+- **Downhill Bikers (new port, System 23) -- fully playable:** boots, runs the whole attract mode (title, How to
   Play, the Course Preview with its full HUD and messages, the rankings) and a race from coin to finish, with the in-race HUD
   (rest time, position, speed, the course bar, the section messages). Decompiled from MAME's `downhillu` set (US, DH3 Ver. A
   -- the one MAME runs; it needs its parent `downhill.zip`) with the ASCA-3 I/O board in `namco_asca3.zip`:
@@ -115,6 +115,10 @@ grown into a way to **keep other Namco machines of that era running** with a mod
   comes out as noise here); the title logo and the full-screen pictures (Powered by, the warning, GAME OVER, HOW TO RIDE) have no
   stray border lines any more. Known: the name entry after a win was not
   checked in widescreen.
+  <p align="center">  
+  <img width="80%" alt="Downhill Bikers Title" src="docs/images/downhill_title.png" />
+  <img width="80%" alt="Downhill Bikers Ingame" src="docs/images/downhill_ingame.png" />
+  </p>
 - **3D texture filter (Display > 3D texture filter)** for every textured game: **Off, Bilinear, Sharp bilinear, Trilinear,
   Sharp trilinear**, with **anisotropic filtering 2x / 4x / 8x / 16x** in the trilinear modes. Only the 3D polygons are
   filtered: the HUD, the text layer and the 2D sprites stay sharp. It replaces the Texture smoothing switch: Alpine
