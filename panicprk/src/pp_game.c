@@ -187,6 +187,9 @@ const s23_game_t s23_game = {
                                                    * the background objects flickered in front of / behind each other) */
     .zoff_state = 6,                              /* state 9: a signed depth offset (title letters, Panic King scores, the practice's castle) (include/s23_game.h) */
     .vp_front0 = 1,                               /* the viewport word as a priority: HUD, START button, plate in front (include/s23_game.h) */
+    .cz_fog = 1,                                  /* the C412 depth fog (CZ flag + PCZ table): Chicken / Mole Panic's farm turns it on toward the sky blue,
+                                                   * the far mountains vanish into it and the barn and the houses are hazy, as the arcade shows them */
+    .lit_raw_normal = 1,                          /* lit normals' length = brightness: Electric Panic's panels dark, lit only where the current runs (include/s23_game.h) */
     .null_model = 0x6EF, .wide_stretch = pp_wide_stretch,
     .direct_v_shift = -1,                         /* the namco logo red, as the arcade's (include/s23_game.h) */
     .no_depth = 1,                                /* Display > Depth not offered: exact depth hid the title letters (include/s23_game.h) */

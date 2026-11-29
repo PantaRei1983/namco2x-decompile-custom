@@ -343,7 +343,11 @@ static void render_model(const s23_render_entry *e)
                 extptr++;
                 float nrx, nry, nrz, cx, cy, cz;
                 matrot(e, nx, ny, nz, &nrx, &nry, &nrz);
-                float len = sqrtf(nrx * nrx + nry * nry + nrz * nrz); if (len != 0) { nrx /= len; nry /= len; nrz /= len; }
+                float len = sqrtf(nrx * nrx + nry * nry + nrz * nrz);
+                if (s23_game.lit_raw_normal) {             /* the normal's own length is the brightness, 511 = 1 (include/s23_game.h) */
+                    const float ml = sqrtf((float)(nx * nx + ny * ny + nz * nz)) / 511.0f;
+                    if (len != 0) { nrx *= ml / len; nry *= ml / len; nrz *= ml / len; }
+                } else if (len != 0) { nrx /= len; nry /= len; nrz /= len; }
                 matrot(e, e->light_vector[0], e->light_vector[1], e->light_vector[2], &cx, &cy, &cz);
                 len = sqrtf(cx * cx + cy * cy + cz * cz); if (len != 0) { cx /= len; cy /= len; cz /= len; }
                 float lsi = nrx * cx + nry * cy + nrz * cz; if (lsi < 0) lsi = 0;

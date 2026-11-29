@@ -18,6 +18,9 @@ typedef struct {
     const char *tag;                              /* "tc2": the cfg / backup / log file names */
     int cz_fog;                                   /* 1 = draw the C412 depth fog (CZ flag + PCZ table, Super 22's model: src/s23_render.c). Angler King on;
                                                    * TC2 asks for it too (frame 3720's forest) but stays off until checked (the author's 0.10) */
+    int lit_raw_normal;                           /* 1 = a light-mode-3 normal is NOT normalised: its length is the brightness, 511 = 1 (MAME normalises it).
+                                                   * Panic Park's stages bake their light into it: Electric Panic's wall panels carry normals 12 long (dark)
+                                                   * and 128 / 256 long where the current runs (lit), as the arcade shows them; the characters' are ~511 */
     int uv_edge;                                  /* 1 = model polygons sample their texture range as written (no +0.5 texel, MAME's): Angler King's water seams */
     const char *subtitles;                        /* NULL, or the English subtitle table beside the game (src/s23_subs.c): Angler King's captions are pictures */
     int io_asca3;                                 /* 1 = the I/O board is an ASCA-3 / FCA-1 (Angler King: switches 0x6000-3, outputs 0x6004/5, rotary 0x6006/7) */
