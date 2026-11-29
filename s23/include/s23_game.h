@@ -90,6 +90,14 @@ typedef struct {
                                                    * direct quad counts as 4 (the usual 0x24). Downhill Bikers' CONTROLS pages: the race clip in its window
                                                    * (0x20) is over the panels framing the mannequin's view, the mannequin (0x24) under them and over the
                                                    * backdrop -- by priority alone the panels (6) hid the clip (8): the user's 4:17 of the attract footage */
+    int wide_text_wrap;                           /* 1 = widescreen: a text-layer row whose edge is a repeating pattern (160 pixels of it) continues into the side
+                                                   * strip by repeating it (Downhill Bikers: the COURSE PREVIEW tread bar, the dithered strip over the HUD) */
+    int wide_fill;                                /* 1 = widescreen: a flat full-screen model rectangle that reaches a 4:3 edge goes on into the side strip
+                                                   * (copies of its edge slice: src/s23_render.c wide_fill_models) -- Downhill Bikers' ranking page */
+    int (*poly_solid)(const void *entry, int tbase, int u0, int v0, int u1, int v1, uint32_t *rgb);   /* optional, per model polygon (its raw
+                                                   * uv box): 1 = draw it in one colour *rgb, 2 = *rgb where the texel's pen is 0 and nothing elsewhere (unused yet).
+                                                   * Downhill Bikers' letters: their texture is noise on every board we can emulate, solid colours on the
+                                                   * arcade footage */
     int direct_prio;                              /* 1 = a DIRECT quad's word 1 bits 9-11 (MAME masks them off) move its priority by (bits - 4): higher = farther.
                                                    * Fitted to Downhill Bikers (the arcade footage): 7 on the backdrop, the title bars and the rider cards
                                                    * the 3D riders (priority 8) stand in front of; 4 on the HUD bar and the panels framing a model window,

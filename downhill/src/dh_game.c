@@ -221,9 +221,8 @@ static void dh_backup_ready(void)
  * the whole bio). Here every frame starts blank, so the left half went black. Those quads are kept and drawn again in each later frame that
  * has no direct quad but the card (or none: the window frames), behind every model, until the game draws anything else. */
 #include "../../s23/src/s23_c435.h"
-static void dh_list_hook(void *lv)
+static void dh_bio(s23_render_list *l)
 {
-    s23_render_list *l = (s23_render_list *)lv;
     static s23_render_entry keep[4]; static int nkeep, active, frames;
     int panels = 0, card = 0, other = 0;
     for (int i = 0; i < l->count; i++) {
@@ -248,6 +247,122 @@ static void dh_list_hook(void *lv)
     for (int k = 0; k < nkeep && l->count < S23_RENDER_MAX; k++) l->e[l->count++] = keep[k];
 }
 
+/* WIDESCREEN (16:9 on): the flat 2D pictures -- the direct quads: the attract pages' cream backdrop, the tread bars, the panels framing a
+ * model window, the race HUD bar -- end at the 4:3 edges. A quad that reaches an edge is continued into the side strip by copies of a slice
+ * at that edge: as wide as the texture's own period there (its texels repeat: the backdrop's stripes, the treads), else one 16-pixel tile.
+ * The panels that mask a model window's overflow then mask it in the strips too. 4:3 is untouched. */
+static const uint8_t *dh_tex; static const uint32_t *dh_tm; static const uint8_t *dh_ta;
+static int dh_texel(uint32_t u, uint32_t v)            /* the pen at texel u, v (MAME texture_lookup, without the palette) */
+{
+    const uint32_t id = ((u >> 4) & 0xFF) | ((v << 4) & 0x1FFF00u);
+    const uint32_t t = dh_tm[id], a = dh_ta[id];
+    if (a & 1) v = ~v;
+    if (a & 2) u = ~u;
+    if (a & 4) { const uint32_t w = u; u = v; v = w; }
+    return dh_tex[t | ((v << 4) & 0xF0) | (u & 0x0F)];
+}
+#define DQ_U(e, k) ((int)((e)->d[4 + (k) * 6] >> 4))
+#define DQ_V(e, k) ((int)((e)->d[4 + (k) * 6 + 1] >> 4))
+#define DQ_X(e, k) ((int)(int16_t)(e)->d[4 + (k) * 6 + 2] + 320)
+#define DQ_Y(e, k) ((int)(int16_t)(e)->d[4 + (k) * 6 + 3] + 240)
+static void dh_wide_fill(s23_render_list *l, int ex)
+{
+    if (!dh_tex) { void s23_render_assets(const uint8_t **, const uint32_t **, const uint8_t **); s23_render_assets(&dh_tex, &dh_tm, &dh_ta); if (!dh_tex) return; }
+    const int n0 = l->count;
+    for (int i = 0; i < n0; i++) {
+        const s23_render_entry *e = &l->e[i];
+        if (e->type != S23_RE_DIRECT || e->vp_size_x != 320 || e->vp_size_y != 240 || e->vp_offset_x || e->vp_offset_y) continue;
+        int x0 = 9999, x1 = -9999, y0 = 9999, y1 = -9999;
+        for (int k = 0; k < 4; k++) { if (DQ_X(e, k) < x0) x0 = DQ_X(e, k); if (DQ_X(e, k) > x1) x1 = DQ_X(e, k); if (DQ_Y(e, k) < y0) y0 = DQ_Y(e, k); if (DQ_Y(e, k) > y1) y1 = DQ_Y(e, k); }
+        if (x1 - x0 < 16 || (x0 > 0 && x1 < 640)) continue;
+        int ok = 1, ua = 0, ub = 0, va = 0, vb = 0;            /* an upright rectangle, u along x only, v along y only */
+        for (int k = 0; k < 4 && ok; k++) {
+            const int x = DQ_X(e, k), y = DQ_Y(e, k);
+            if ((x != x0 && x != x1) || (y != y0 && y != y1)) ok = 0;
+            for (int j = 0; j < 4; j++) { if (DQ_X(e, j) == x && DQ_U(e, j) != DQ_U(e, k)) ok = 0; if (DQ_Y(e, j) == y && DQ_V(e, j) != DQ_V(e, k)) ok = 0; }
+            if (x == x0) ua = DQ_U(e, k); else ub = DQ_U(e, k);
+            if (y == y0) va = DQ_V(e, k); else vb = DQ_V(e, k);
+        }
+        if (!ok) continue;
+        const uint32_t tb = (uint32_t)((e->d[2] & 0xF) << 12 | ((e->d[2] >> 7) & 1) << 16);
+        const float dudx = (float)(ub - ua) / (float)(x1 - x0);
+        for (int side = 0; side < 2; side++) {
+            if (side == 0 ? x0 > 0 : x1 < 640) continue;
+            const int edge = side == 0 ? x0 : x1, dir = side == 0 ? 1 : -1;   /* inward from the edge */
+            int per = 0;
+            for (int P = 8; P <= 256 && !per; P += 8) {   /* the texture's period inward from the edge, in pixels */
+                int same = 1;
+                for (int yy = y0; yy < y1 && same; yy += 3) {
+                    const int vv = va + (int)((float)(vb - va) * (float)(yy - y0) / (float)(y1 - y0));
+                    const int win = P > 128 ? P : 128;            /* (at least 128 columns must repeat: a few alike columns are no period) */
+                    if (win + P > x1 - x0) { same = 0; break; }
+                    for (int q = 0; q < win && same; q += 1) {
+                        const int xa = edge + (dir > 0 ? q : -1 - q), xb = xa + dir * P;
+                        const int u1 = ua + (int)(dudx * (float)(xa - x0)), u2 = ua + (int)(dudx * (float)(xb - x0));
+                        if (dh_texel((uint32_t)u1, (uint32_t)vv + tb) != dh_texel((uint32_t)u2, (uint32_t)vv + tb)) same = 0;
+                    }
+                }
+                if (same) per = P;
+            }
+            if (!per) per = 16;
+            if (per > x1 - x0) per = x1 - x0;
+            /* the slice: edge .. edge + dir * per, copied outward k times */
+            const int sa = side == 0 ? x0 : x1 - per, sb = sa + per;
+            const int usa = ua + (int)(dudx * (float)(sa - x0)), usb = ua + (int)(dudx * (float)(sb - x0));
+            for (int k = 1; k * per < ex + per && l->count < S23_RENDER_MAX; k++) {
+                const int sh = side == 0 ? -k * per : k * per;
+                if (side == 0 ? sb + sh <= -ex : sa + sh >= 640 + ex) break;
+                s23_render_entry c = *e;
+                for (int j = 0; j < 4; j++) {
+                    const int lo = DQ_X(e, j) == x0;           /* this corner on the quad's left */
+                    c.d[4 + j * 6] = (uint16_t)((lo ? usa : usb) << 4 | (e->d[4 + j * 6] & 0xF));
+                    c.d[4 + j * 6 + 2] = (uint16_t)(int16_t)((lo ? sa : sb) + sh - 320);
+                }
+                l->e[l->count++] = c;
+            }
+        }
+    }
+}
+
+/* THE LETTERS ("ready", "set", "go!", "time is up!", the ranking and name-entry initials): each one samples a patch of noise texels (pens 0-255
+ * all over), so through the palette it came out as coloured static; on the arcade footage the letters are one colour. Drawn in one colour
+ * here: the letter polygons sample the noise patch at u 0x1A0-0x200, v 0xF80-0xFE0 of page 0x1000 (the glyphs are models 7232 + letter,
+ * "a" first). Colours from the footage (before the C404's gamma table, which the board applies after: about a square root): the race
+ * words red-orange, "go!" orange-yellow, the initials on a whole-screen page green. */
+#define DH_GLYPH_A 7232
+static void dh_letter_words(s23_render_list *l)
+{
+    for (int i = 0; i < l->count; ) {
+        const int g = l->e[i].type == S23_RE_MODEL ? l->e[i].model - DH_GLYPH_A : -1;
+        if (g < 0 || g > 40) { i++; continue; }
+        int j = i, has_g = 0, has_o = 0;               /* a run of glyph entries: one word */
+        for (; j < l->count && l->e[j].type == S23_RE_MODEL && l->e[j].model >= DH_GLYPH_A && l->e[j].model <= DH_GLYPH_A + 40; j++) {
+            const int c = l->e[j].model - DH_GLYPH_A;
+            if (c == 'g' - 'a') has_g = 1; if (c == 'o' - 'a') has_o = 1;
+        }
+        const uint32_t rgb = l->e[i].vp_size_y == 240 ? 0x019D31u            /* a whole-screen page: the ranking's initials */
+                           : (has_g && has_o && j - i <= 3) ? 0xE27106u : 0xCF1906u;
+        for (int k = i; k < j; k++) l->e[k].tag = rgb;
+        i = j;
+    }
+}
+static int dh_poly_solid(const void *ev, int tbase, int u0, int v0, int u1, int v1, uint32_t *rgb)
+{
+    const s23_render_entry *e = (const s23_render_entry *)ev;
+    if (tbase == 0x1000 && u0 >= 0x1A0 && u1 <= 0x200 && v0 >= 0xF80 && v1 <= 0xFE0) { *rgb = e->tag ? e->tag : 0xCF1906u;
+        return 1; }
+    (void)v0; return 0;
+}
+
+static void dh_list_hook(void *lv)
+{
+    s23_render_list *l = (s23_render_list *)lv;
+    dh_letter_words(l);
+    dh_bio(l);
+    int s23_gl_wide(void); const int ex = s23_gl_wide();
+    if (ex > 0) dh_wide_fill(l, ex);
+}
+
 const s23_game_t s23_game = {
     .title = "Downhill Bikers", .tag = "downhill", .window_title = "Downhill Bikers", .mame_set = "downhillu",
     .zip_help = "MAME's downhillu.zip (Downhill Bikers, US DH3 Ver. A) with its parent downhill.zip, and namco_asca3.zip",
@@ -258,6 +373,10 @@ const s23_game_t s23_game = {
     .direct_prio = 1,                             /* the rider cards behind the riders (include/s23_game.h) */
     .vp_clip_asym = 1,                            /* the race view down to the bottom line (include/s23_game.h) */
     .backup_ready = dh_backup_ready, .list_hook = dh_list_hook,
+    .wide_fill = 1,                               /* 16:9: full-screen picture models into the side strips (include/s23_game.h) */
+    .wide_text_wrap = 1,                          /* 16:9: the text rows' patterns into the side strips (include/s23_game.h) */
+    .poly_solid = dh_poly_solid,                  /* the letters in one colour (include/s23_game.h) */
+    .uv_edge = 1,                                 /* the title logo's right and bottom edge without the next texels (include/s23_game.h) */
     .shade_full = 1,                              /* the sky dome's bright rim (include/s23_game.h) */
     .rotary_diff = 1,                             /* the pedal encoder: counts since the last read (include/s23_game.h) */
     .irq_prompt = 1,

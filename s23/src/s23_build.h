@@ -19,6 +19,7 @@ typedef struct {
     int vp_size_x, vp_size_y, vp_offset_x, vp_offset_y;
     int vp_ext_y;                                      /* (s23_render_entry.vp_ext_y) */
     int clip43;                                        /* widescreen: clip to the 4:3 picture (s23_render_entry.clip43) */
+    int solid;                                         /* s23_game.poly_solid: 1 = one colour (color_base = 0xRRGGBB), 2 = that colour where the pen is 0, else nothing */
     int boost;                                         /* shade may go to 2x (s23_game.imm_adjust: Gunmen Wars' namco logo) */
     int role;                                          /* s23_game.depth_role */
 	int nodepth;                                       /* a direct quad with no depth of its own (w 1 at every corner): out of exact depth, sorted only
@@ -44,6 +45,8 @@ typedef struct {
                                                         * recalc_czram (engine/fog_hw.c recalc_bank) */
     uint16_t band[480];                                /* widescreen: a text row opaque all the way across (a letterbox band): its commonest
                                                         * pen | 0x8000 -- the side strips continue it; 0 = not a band */
+    uint8_t wrap[2][480][4];                           /* (s23_game.wide_text_wrap) per side (left, right) and row: the period P, the source start
+                                                        * (low, high byte), 1 = valid: the strip shows column start + (x - start) mod P */
 } s23_built;
 
 /* the newest built frame (the window's renderer reads it on the main thread); NULL before the first */

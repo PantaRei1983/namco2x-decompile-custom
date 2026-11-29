@@ -309,6 +309,7 @@ static void render_model(const s23_render_entry *e)
               ((data[offs + 3] >> 20) & 0xF00) | ((data[offs + 4] >> 24) & 0xFF), ((data[offs + 3] >> 16) & 0xF00) | ((data[offs + 5] >> 24) & 0xFF),
               ((data[offs + 6] >> 20) & 0xF00) | ((data[offs + 7] >> 24) & 0xFF), ((data[offs + 6] >> 16) & 0xF00) | ((data[offs + 8] >> 24) & 0xFF),
               ((data[offs + 9] >> 20) & 0xF00) | ((data[offs + 10] >> 24) & 0xFF), ((data[offs + 9] >> 16) & 0xF00) | ((data[offs + 11] >> 24) & 0xFF)); }
+        int ru0 = 1 << 30, ru1 = -1, rv0 = 1 << 30, rv1 = -1;
         for (int i = 0; i < ne && i < 16; i++) {
             const uint32_t v1 = data[offs], v2 = data[offs + 1], v3 = data[offs + 2];
             float x, y, z;
@@ -323,6 +324,8 @@ static void render_model(const s23_render_entry *e)
               if (fz == e->model) z = -z; }
             pv[i].x = x; pv[i].y = y; pv[i].p[0] = z;
             const float half = (stencil || s23_game.uv_edge) ? 0 : 0.5f;   /* MAME's half texel; uv_edge: none (the far edge stays inside the tile) */
+            { const int ru = (int)(((v1 >> 20) & 0xF00) | ((v2 >> 24) & 0xFF)), rv = (int)(((v1 >> 16) & 0xF00) | ((v3 >> 24) & 0xFF));   /* the raw uv box (s23_game.poly_solid) */
+              if (ru < ru0) ru0 = ru; if (ru > ru1) ru1 = ru; if (rv < rv0) rv0 = rv; if (rv > rv1) rv1 = rv; }
             pv[i].p[1] = (float)(((v1 >> 20) & 0xF00) | ((v2 >> 24) & 0xFF)) + half + e->tx;
             pv[i].p[2] = (float)(((v1 >> 16) & 0xF00) | ((v3 >> 24) & 0xFF)) + half + e->ty;
             { static int um = -2; static int nlog; if (um == -2) { const char *e2 = getenv("S23_UVLOG"); um = e2 ? atoi(e2) : -1; }   /* TEST: a model's raw u/v */
@@ -369,6 +372,9 @@ static void render_model(const s23_render_entry *e)
             p->stencil = stencil; p->cmode = cmode; p->tbase = tbase; p->color_base = color << 8; p->boost = 0;
             effects(p, color, (int)((type >> 21) & 1), (int)h, (int)((h >> 31) & 1));
             if (s23_game.over_text && s23_game.over_text(e->model)) p->prioverchar = 7;   /* the game's own: over the text layer */
+            p->solid = 0;
+            if (s23_game.poly_solid) { uint32_t rgb = 0; const int m = s23_game.poly_solid(e, tbase, ru0, rv0, ru1, rv1, &rgb);   /* (s23_game.h) */
+                if (m) { p->solid = m; p->color_base = (int)(rgb & 0xFFFFFF); p->flat = 1; } }
             GNPOLY++;
         }
         if (type & 0x10000) break;
@@ -415,7 +421,7 @@ static void render_immediate(const s23_render_entry *e)
           (unsigned)q->u[0], (unsigned)q->v[0], (unsigned)q->u[1], (unsigned)q->v[1], (unsigned)q->u[2], (unsigned)q->v[2], (unsigned)q->i[0], (unsigned)q->i[1]); }
     p->blend = (int)((h >> 10) & 1);
     if (p->n >= 3 && finish(p, e, 2, q->zbias, 16, 0xFFFF, 0xFFFE0000u)) {
-        p->stencil = (int)((h >> 11) & 1); p->cmode = 0; p->tbase = 0; p->boost = boost;
+        p->stencil = (int)((h >> 11) & 1); p->cmode = 0; p->tbase = 0; p->boost = boost; p->solid = 0;
         for (int i = 1; i < ne && i < 4; i++) if (q->z[i] != q->z[0]) p->flat = 0;   /* corners at different depths: 3D (s23_poly.flat) */
         /* THE PHOTO SQUARE of an immediate (Gunmen Wars' diamond graph: u 0x8000-0x8080, v 0xF000-0xF080 -- u bit 15 set, the area starting
          * at u 0, v 0xF000): drawn from the photo page's 128 x 128 player picture, as the team select's model slot. Only that square: the
@@ -466,7 +472,7 @@ static void render_direct(const s23_render_entry *e)
         p->tbase = (d[2] & 0xF) << 12 | ((d[2] >> 7) & 1) << 16;
         p->cmode = (d[2] & 0x70) >> 4;
         p->vp_size_x = e->vp_size_x; p->vp_size_y = e->vp_size_y; p->vp_offset_x = e->vp_offset_x; p->vp_offset_y = e->vp_offset_y; p->vp_ext_y = 0;
-        p->clip43 = 0; p->boost = 0;
+        p->clip43 = 0; p->boost = 0; p->solid = 0;
         p->entry = (int)(e - FS->list.e); p->model = -1; p->role = 0; p->flat = 1;
         effects(p, (d[2] >> 8) & 0x7F, 0, 0, (d[2] >> 15) & 1);
         p->fog = 0;                                       /* MAME: a direct polygon's fog factor is 0 (screen-space panels: Crisis Zone's RULES) */
@@ -496,6 +502,70 @@ static int stencil_lookup(uint32_t x, uint32_t y)
 {
     const uint32_t bit = (x & 15) ^ 15, offs = ((y << 6) | (x >> 4)) & 0x1FFFF;
     return !(FS->sram[offs] >> bit & 1);
+}
+/* (s23_game.h wide_fill) WIDESCREEN: a flat screen-space MODEL rectangle drawn through the whole screen (a picture standing in for the
+ * background: Downhill Bikers' ranking page) that reaches a 4:3 edge goes on into the side strip, as copies of a slice at that edge as
+ * wide as its texture's period there (else one 16-pixel tile). The direct quads get the same in the game's list hook. */
+static void wide_fill_models(void)
+{
+    int s23_gl_wide(void); const int ex = s23_gl_wide();
+    if (ex <= 0 || !texrom) return;
+    const int n0 = GNPOLY;
+    for (int i = 0; i < n0; i++) {
+        const poly *p = &GPOLYS[i];
+        if (p->model < 0 || p->n != 4 || p->vp_size_x != 320 || p->vp_size_y != 240 || p->vp_offset_x || p->vp_offset_y) continue;
+        float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f; const float w0 = p->pv[0].p[0];
+        int ok = w0 != 0;
+        for (int k = 0; k < 4 && ok; k++) { const s23_pvert *v = &p->pv[k]; if (fabsf(v->p[0] - w0) > 1e-6f * fabsf(w0)) ok = 0;
+            if (v->x < x0) x0 = v->x; if (v->x > x1) x1 = v->x; if (v->y < y0) y0 = v->y; if (v->y > y1) y1 = v->y; }
+        if (!ok || x1 - x0 < 16 || (x0 > 0.5f && x1 < 639.5f)) continue;
+        float ua = 0, ub = 0, va = 0, vb = 0;
+        for (int k = 0; k < 4 && ok; k++) {
+            const s23_pvert *v = &p->pv[k];
+            const int lx = fabsf(v->x - x0) < 0.01f, rx_ = fabsf(v->x - x1) < 0.01f, ty = fabsf(v->y - y0) < 0.01f, by = fabsf(v->y - y1) < 0.01f;
+            if (!(lx || rx_) || !(ty || by)) { ok = 0; break; }
+            const float u = v->p[1] / w0, vv = v->p[2] / w0;
+            if (lx) ua = u; else ub = u;
+            if (ty) va = vv; else vb = vv;
+        }
+        for (int k = 0; k < 4 && ok; k++) { const s23_pvert *v = &p->pv[k]; const float u = v->p[1] / w0, vv = v->p[2] / w0;
+            if (fabsf(u - (fabsf(v->x - x0) < 0.01f ? ua : ub)) > 0.01f || fabsf(vv - (fabsf(v->y - y0) < 0.01f ? va : vb)) > 0.01f) ok = 0; }
+        if (!ok) continue;
+        const float dudx = (ub - ua) / (x1 - x0);
+        for (int side = 0; side < 2; side++) {
+            if (side == 0 ? x0 > 0.5f : x1 < 639.5f) continue;
+            const float edge = side == 0 ? x0 : x1; const int dir = side == 0 ? 1 : -1;
+            int per = 0; uint8_t pa, pb;
+            for (int P = 8; P <= 256 && !per; P += 8) {
+                const int win = P > 128 ? P : 128;
+                if ((float)(win + P) > x1 - x0) break;
+                int same = 1;
+                for (float yy = y0 + 0.5f; yy < y1 && same; yy += 3.f) {
+                    const uint32_t tv = (uint32_t)(int)(va + (vb - va) * (yy - y0) / (y1 - y0)) + (uint32_t)p->tbase;
+                    for (int q = 0; q < win && same; q++) {
+                        const float xa = edge + (float)(dir > 0 ? q : -1 - q) + 0.5f, xb = xa + (float)(dir * P);
+                        tex_lookup(0, 0, 0xFF, (uint32_t)(int)(ua + dudx * (xa - x0)), tv, &pa);
+                        tex_lookup(0, 0, 0xFF, (uint32_t)(int)(ua + dudx * (xb - x0)), tv, &pb);
+                        if (pa != pb) same = 0;
+                    }
+                }
+                if (same) per = P;
+            }
+            if (!per) per = 16;
+            const float sa = side == 0 ? x0 : x1 - (float)per, sb = sa + (float)per;
+            const float usa = ua + dudx * (sa - x0), usb = ua + dudx * (sb - x0);
+            for (int k = 1; (k - 1) * per < ex && GNPOLY < MAX_POLYS; k++) {
+                const float sh = (float)(side == 0 ? -k * per : k * per);
+                poly *c = &GPOLYS[GNPOLY]; *c = *p;
+                for (int j = 0; j < 4; j++) {
+                    const int lo = fabsf(p->pv[j].x - x0) < 0.01f;
+                    c->pv[j].x = (lo ? sa : sb) + sh;
+                    c->pv[j].p[1] = (lo ? usa : usb) * w0;
+                }
+                c->index = (uint32_t)GNPOLY; GNPOLY++;
+            }
+        }
+    }
 }
 /* EXACT DEPTH (2026-10-08, the user's request -- MAME sorts like the default and shows the same jumps): the hardware draws whole polygons
  * far to near by ONE depth key each, so neighbouring objects whose keys nearly tie swap places as the camera moves (measured: distant
@@ -559,9 +629,10 @@ static void span(const poly *p, int y, int x0, int x1, const float *s, const flo
               fprintf(stderr, "[PIX] f%u %d,%d entry %d model %d tx %X ty %X tbase %X shade %d zkey %07X pen %02X pbase %X rgb %06X\n", rr_frame, vx, oy, p->entry, p->model, tx, ty, p->tbase, (int)(i * ooz), p->zkey, pn, pbase, cc & 0xFFFFFF); } }
         if (!nophoto && s23_game.photo_page && (uint32_t)(ty + (uint32_t)p->tbase - (uint32_t)s23_game.photo_page) < 256u && tx < (uint32_t)S23_PHOTO_W)   /* the camera board's page (any way a polygon reaches it) */
             { c = s23_photo_tex[((ty + (uint32_t)p->tbase - (uint32_t)s23_game.photo_page) & 255) * S23_PHOTO_W + (tx & (S23_PHOTO_W - 1))]; pen = 1; }
-        else { ty += (uint32_t)p->tbase; c = tex_lookup(pbase, penshift, penmask, tx, ty, &pen); }
+        else { ty += (uint32_t)p->tbase; c = p->solid ? (tex_lookup(0, 0, 0xFF, tx, ty, &pen), (uint32_t)p->color_base) : tex_lookup(pbase, penshift, penmask, tx, ty, &pen); }
+        if (p->solid == 2 && pen != 0) continue;
         int r = c >> 16 & 0xFF, g = c >> 8 & 0xFF, b = c & 0xFF;
-        const int shmax = s23_game.shade_full ? 255 : p->boost ? 127 : 63; int sh = (int)(i * ooz); if (sh < 0) sh = 0; if (sh > shmax) sh = shmax;
+        const int shmax = s23_game.shade_full ? 255 : p->boost ? 127 : 63; int sh = p->solid ? 64 : (int)(i * ooz); if (sh < 0) sh = 0; if (sh > shmax) sh = shmax;
         r = r * sh >> 6; g = g * sh >> 6; b = b * sh >> 6; if (r > 255) r = 255; if (g > 255) g = 255; if (b > 255) b = 255;
         if (rx.fog && p->fog) {                          /* THE DEPTH FOG: level = the PCZ table at depth (z * 64 = zsort >> 8), toward the C404 fog colour */
             int cz = (int)(ooz * 64.0f); if (cz < 0) cz = 0; if (cz > 0x1FFF) cz = 0x1FFF;
@@ -742,6 +813,7 @@ static void build(s23_built *b)
         uint32_t far1 = 0; for (int i = 0; i < GNPOLY; i++) if (GPOLYS[i].role == 1 && GPOLYS[i].zkey > far1) far1 = GPOLYS[i].zkey;
         if (far1) for (int i = 0; i < GNPOLY; i++) if (GPOLYS[i].role == 2 && GPOLYS[i].zkey <= far1) GPOLYS[i].zkey = far1 + 1;
     }
+    if (s23_game.wide_fill) wide_fill_models();
     for (int i = 0; i < GNPOLY; i++) b->order[i] = (uint32_t)i;
     SORTB = b; qsort(b->order, (size_t)GNPOLY, sizeof b->order[0], cmp_poly);
     if (!building_mid) zfight_report(b);
@@ -781,7 +853,19 @@ static void build(s23_built *b)
             for (int x = 0; x < 640; x += 8) { int n = 0; for (int x2 = 0; x2 < 640; x2 += 8) n += row[x2] == row[x]; if (n > bestn) { bestn = n; best = row[x]; } }
             b->band[y] = best;
         }
-    } else memset(b->band, 0, sizeof b->band);
+        memset(b->wrap, 0, sizeof b->wrap);
+        if (s23_game.wide_text_wrap) for (int y = 0; y < 480; y++) {   /* (s23_game.h) each edge: a run of 160 columns repeating with period P
+                                                          * (up to 160 columns in from the edge); a side without one borrows the other's -- the
+                                                          * row's pattern is the tile map's, one phase across the row */
+            const uint16_t *row = &b->mix[y * 640];
+            int pl = 0, bl = 0, pr = 0, br = 0;
+            for (int s = 0; s <= 160 && !pl; s += 8) for (int P = 1; P <= 128 && !pl; P++) { int same = 1; for (int x = s; x < s + 160 && same; x++) same = row[x] == row[x + P]; if (same) { pl = P; bl = s; } }
+            for (int s = 0; s <= 160 && !pr; s += 8) for (int P = 1; P <= 128 && !pr; P++) { int same = 1; for (int x = 639 - s; x > 479 - s && same; x--) same = row[x] == row[x - P]; if (same) { pr = P; br = 640 - s - P; } }
+            if (!pl && pr) { pl = pr; bl = br; } else if (!pr && pl) { pr = pl; br = bl; }
+            const int per[2] = { pl, pr }, base[2] = { bl, br };
+            for (int k = 0; k < 2; k++) { b->wrap[k][y][0] = (uint8_t)per[k]; b->wrap[k][y][1] = (uint8_t)base[k]; b->wrap[k][y][2] = (uint8_t)(base[k] >> 8); b->wrap[k][y][3] = per[k] ? 255 : 0; }
+        }
+    } else { memset(b->band, 0, sizeof b->band); memset(b->wrap, 0, sizeof b->wrap); }
 }
 
 /* the software picture of a built frame: background, low text, the polygons far to near, the text the polygons let through */

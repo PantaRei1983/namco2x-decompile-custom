@@ -140,7 +140,8 @@ static const char *fs_poly =
     "  int cmode = int(v_par.y); uint pbase = uint(v_par.x); uint pmask = 0xFFu; uint pshift = 0u;\n"
     "  if ((cmode & 4) != 0) { pbase += 0xECu + uint((cmode & 8) << 1); pmask = 3u; pshift = uint(2 * (~cmode & 3)); }\n"
     "  else if ((cmode & 2) != 0) { pbase += 0xE0u + uint((cmode & 8) << 1); pmask = 15u; pshift = uint(4 * (~cmode & 1)); }\n"
-    "  uint pen = tex_pen(tx, ty);\n"                                      /* the tile map: tile number and its flips, then the texture ROM */
+    "  uint pen = tex_pen(tx, ty);\n"
+    "  if ((fl & 8192) != 0 && pen != 0u) discard;\n"                      /* s23_poly.solid 2: only where the pen is 0 */                                      /* the tile map: tile number and its flips, then the texture ROM */
     "  if (u_prio != 0) {\n"                                               /* the priority target: R text-or-7, G any polygon, A last was 7 */
     "    int pv = (fl >> 3) & 7;\n"
     "    gl_FragColor = vec4(pv == 7 ? 1.0 : 0.0, pv != 0 ? 1.0 : 0.0, 0.0, pv == 7 ? 1.0 : 0.0); return;\n"
@@ -148,6 +149,7 @@ static const char *fs_poly =
     "  vec3 cf = pen_col(pen, pbase, pshift, pmask);\n"
     "  int prow = int(v_par.z) + int(pty) - u_photo;\n"            /* the photo page: any way a polygon reaches its rows */
     "  if (u_photo != 0 && prow >= 0 && prow < 256 && ptx < 1024u) { cf = texelFetch(t_photo, ivec2(int(ptx), prow), 0).rgb * 255.0; pen = 1u; }\n"
+    "  if ((fl & 12288) != 0) { uint c = uint(v_par.x); cf = vec3(float((c >> 16u) & 255u), float((c >> 8u) & 255u), float(c & 255u)); }\n"   /* s23_poly.solid: its colour */
     "  else if (u_filt != 0 && (fl & 1024) == 0) {\n"                   /* THE OPTIONAL 3D TEXTURE FILTER (Display > 3D texture filter), the same five as the System 22 games:
                                                                            1 BILINEAR, 3 SHARP BILINEAR (the blend between two texels only across about one screen pixel at their border, so the texels
                                                                            stay solid however big they are on screen; plain bilinear where a texel is smaller than a pixel), 2 TRILINEAR and 4 SHARP
@@ -182,7 +184,7 @@ static const char *fs_poly =
     "    }\n"
     "  }\n"
     "  ivec3 col = ivec3(cf + 0.5);\n"
-    "  int sh = clamp(int(v_uvs.z), 0, (fl & 64) != 0 ? max(127, u_shmax) : u_shmax);\n"
+    "  int sh = (fl & 12288) != 0 ? 64 : clamp(int(v_uvs.z), 0, (fl & 64) != 0 ? max(127, u_shmax) : u_shmax);\n"   /* (s23_poly.solid: its colour as given) */
     "  col = min((col * sh) >> 6, ivec3(255));\n"
     "  if (u_fog != 0 && (fl & 128) != 0) {\n"                          /* the depth fog: the level at z * 64, toward the fog colour */
     "    int cz = clamp(int(64.0 / max(oz, 1e-30)), 0, 8191);\n"
@@ -201,7 +203,7 @@ static const char *vs_text =
     "void main() { gl_Position = a_pos; }\n";
 static const char *fs_text =
     "#version 130\n"
-    "uniform sampler2D t_mix, t_pal, t_prio, t_band;\n"
+    "uniform sampler2D t_mix, t_pal, t_prio, t_band, t_wrap;\n"
     "uniform int u_ex, u_scale, u_h, u_pass, u_fade, u_ff, u_alpha, u_amask, u_c12, u_c13;\n"
     "uniform ivec3 u_fcol;\n"
     "uniform int u_nts, u_td0, u_td1; uniform ivec4 u_ts0, u_ts1;\n"   /* text-layer shifts (widescreen HUD): rect x0,y0,x1,y1 moved by td */
@@ -220,6 +222,11 @@ static const char *fs_text =
     "    else if (in_ts(px, u_ts0) || (u_nts > 1 && in_ts(px, u_ts1))) discard;\n"   /* (moved away from here) */
     "  }\n"
     "  uint mv;\n"
+    "  if (px.x < 0 || px.x >= 640) {\n"                                  /* (s23_game.wide_text_wrap) the row repeats its edge period */
+    "    vec4 w = texelFetch(t_wrap, ivec2(px.y, px.x < 0 ? 0 : 1), 0);\n"
+    "    int P = int(w.r * 255.0 + 0.5), b0 = int(w.g * 255.0 + 0.5) + 256 * int(w.b * 255.0 + 0.5);\n"
+    "    if (w.a > 0.5 && P > 0) { int d = (px.x - b0) % P; if (d < 0) d += P; px.x = b0 + d; }\n"
+    "  }\n"
     "  if (px.x < 0 || px.x >= 640) {\n"      /* widescreen: a text row opaque all the way across (the cut-scenes' letterbox) continues
                                                    into the side strips in its commonest pen (b->band); anything else stays in the 4:3 centre */
     "    vec4 a = texelFetch(t_band, ivec2(px.y, 0), 0);\n"
@@ -252,8 +259,8 @@ static const char *fs_gamma =
 static int ok, scale = 1, ex, fbw, fbh;                  /* ex: widescreen margin each side, in board pixels (0 = 4:3) */
 static GLuint prog_poly, prog_text, prog_gamma, vbo, quad_vbo, t_out, fbo_out, t_lut;
 static GLint ug[2];
-static GLuint t_fog, t_band, t_rom, t_map, t_pal, t_sten, t_mix, t_col, t_prio, fbo_col, fbo_prio;
-static GLint up[32], ut[23];
+static GLuint t_wrap, t_fog, t_band, t_rom, t_map, t_pal, t_sten, t_mix, t_col, t_prio, fbo_col, fbo_prio;
+static GLint up[32], ut[24];
 static GLuint t_near, t_nearz, fbo_near;
 static GLuint t_photo; static int photo_gen_up = -1;   /* the photo page (s23_photo_tex) and the version uploaded */          /* the exact-depth pre-pass target: nearest object / band (colour), its 1/z (depth) */
 enum { A_POS, A_UVS, A_PAR, A_CLIP, A_EXT, A_UVB };
@@ -365,8 +372,8 @@ int s23_gl_init(void)
                                 "t_near", "t_nearz", "u_near", "u_depth", "u_keep", "t_photo", "u_photo", "t_fog", "u_fog", "u_fogc", "u_seam", "u_filt", "u_aniso", "u_shmax" };   /* (the fog: the author's 0.10, after ours) */
     for (int i = 0; i < 28; i++) up[i] = p_glGetUniformLocation(prog_poly, pn[i]);
     static const char *tn[] = { "t_mix", "t_pal", "t_prio", "u_scale", "u_h", "u_pass", "u_fade", "u_ff", "u_alpha", "u_amask", "u_c12", "u_c13", "u_fcol", "u_ex", "t_band",
-                                "u_nts", "u_ts0", "u_ts1", "u_td0", "u_td1", "u_nst", "u_st0", "u_st1" };
-    for (int i = 0; i < 23; i++) ut[i] = p_glGetUniformLocation(prog_text, tn[i]);
+                                "u_nts", "u_ts0", "u_ts1", "u_td0", "u_td1", "u_nst", "u_st0", "u_st1", "t_wrap" };
+    for (int i = 0; i < 24; i++) ut[i] = p_glGetUniformLocation(prog_text, tn[i]);
 
     const uint8_t *texrom; const uint32_t *tm; const uint8_t *tattr;
     s23_render_assets(&texrom, &tm, &tattr);
@@ -383,6 +390,7 @@ int s23_gl_init(void)
     t_sten = texture(GL_LUMINANCE8_ALPHA8, 512, 256, GL_LUMINANCE_ALPHA, NULL);
     t_mix = texture(GL_LUMINANCE8_ALPHA8, 640, 480, GL_LUMINANCE_ALPHA, NULL);
     t_band = texture(GL_LUMINANCE8_ALPHA8, 480, 1, GL_LUMINANCE_ALPHA, NULL);
+    t_wrap = texture(GL_RGBA8, 480, 2, GL_RGBA, NULL);   /* b->wrap: row 0 the left strip, row 1 the right */
     t_lut = texture(GL_RGB8, 256, 1, GL_RGB, NULL);
     t_photo = texture(GL_RGBA8, S23_PHOTO_W, 256, GL_BGRA, NULL);
     t_fog = texture(GL_LUMINANCE8, 256, 32, GL_LUMINANCE, NULL);   /* the depth fog's level table (s23_built.fogtab; texture unit 7) */
@@ -422,7 +430,7 @@ static int fill_vertices(const s23_built *b)
         for (int q = 0; q < wsn && full && !wst; q++) if (p->model == wsl[q]) wst = 1;
         const float stretch = wst ? (320.0f + (float)ex) / 320.0f : 1.0f;   /* (s23_game.h wide_stretch) */
         const int ccl = full ? -ex : cl, ccr = full ? 640 + ex : cr;
-        const float flags = (float)(p->stencil | p->blend << 1 | p->alpha_enabled << 2 | (p->prioverchar & 7) << 3 | (p->boost != 0) << 6 | p->fog << 7 | p->role << 8 | p->flat << 10 | p->nodepth << 11);   /* bits 8-9: s23_game.depth_role; bit 10: a screen-flat polygon (s23_poly.flat: direct, or an immediate at one depth): the 3D texture filter leaves it sharp; bit 11: no depth of its own (s23_poly.nodepth): out of exact depth */   /* bit 7: the author's depth fog (bit 6 is our boost) */
+        const float flags = (float)(p->stencil | p->blend << 1 | p->alpha_enabled << 2 | (p->prioverchar & 7) << 3 | (p->boost != 0) << 6 | p->fog << 7 | p->role << 8 | p->flat << 10 | p->nodepth << 11 | (p->solid & 3) << 12);   /* bits 8-9: s23_game.depth_role; bit 10: a screen-flat polygon (s23_poly.flat: direct, or an immediate at one depth): the 3D texture filter leaves it sharp; bit 11: no depth of its own (s23_poly.nodepth): out of exact depth */   /* bit 7: the author's depth fog (bit 6 is our boost) */
         /* the polygon's uv box for the bilinear filters (fs_poly): the first texel and the last one the board shows (texel floor(u) for u
          * inside the box: ceil(max) - 1, a hair of float slack below an exact integer) */
         float bu0 = 1e30f, bv0 = 1e30f, bu1 = -1e30f, bv1 = -1e30f;
@@ -644,7 +652,7 @@ static void text_pass(const s23_built *b, int pass)
       if (ns > 0) p_glUniform4i(ut[21], l->tstretch[0][0], l->tstretch[0][1], l->tstretch[0][2], l->tstretch[0][3]);
       if (ns > 1) p_glUniform4i(ut[22], l->tstretch[1][0], l->tstretch[1][1], l->tstretch[1][2], l->tstretch[1][3]); }
 #undef C4
-    bind_tex(0, t_mix); bind_tex(1, t_pal); bind_tex(2, t_prio); bind_tex(3, t_band);
+    bind_tex(0, t_mix); bind_tex(1, t_pal); bind_tex(2, t_prio); bind_tex(3, t_band); bind_tex(4, t_wrap); p_glUniform1i(ut[23], 4);
     draw_quad();
 }
 
@@ -660,7 +668,7 @@ unsigned s23_gl_draw(const s23_built *b)
     if (b->fx.fog) { glPixelStorei(GL_UNPACK_ALIGNMENT, 1); bind_tex(0, t_fog); glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 256, 32, GL_LUMINANCE, GL_UNSIGNED_BYTE, b->fogtab); }
     if (f->layers & 4) {
         bind_tex(0, t_mix); glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 640, 480, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, b->mix);
-        bind_tex(0, t_band); glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 480, 1, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, b->band);
+        bind_tex(0, t_band); glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 480, 1, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, b->band); bind_tex(0, t_wrap); glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 480, 2, GL_RGBA, GL_UNSIGNED_BYTE, b->wrap);
     }
     glDisable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE); glDisable(GL_SCISSOR_TEST); glDisable(GL_TEXTURE_2D); glDisable(GL_ALPHA_TEST);
     glViewport(0, 0, fbw, fbh);

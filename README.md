@@ -107,8 +107,12 @@ grown into a way to **keep other Namco machines of that era running** with a mod
   backup RAM (the bar at rest read as full lock), the riders in front of their cards before the race, the start fly-over
   down to the bottom of the screen, the rider's bio (the left half the board keeps from earlier frames), the sky dome's
   bright rim (a vertex shade above 1.0), a pad stick pushed fully left (it steered right), the CONTROLS pages' race clip (it was hidden under the frame of the
-  mannequin's view). Display > Depth is not offered (it changed nothing here). Known: the initials on the
-  RANKING screen and the "ready" letters at the start are drawn with coloured noise instead of plain green.
+  mannequin's view). Display > Depth is not offered (it changed nothing here).
+  In widescreen the 2D pages fill the whole 16:9 screen: the attract pages' backdrops, tread bars and frames, the ranking
+  page, the race HUD bar and the strips over it continue into the sides (copies of their own repeating edge, 4:3 untouched).
+  The race messages ("ready", "set", "go!") and the ranking initials are drawn in one colour as on the arcade (their texture
+  comes out as noise here); the title logo has no stray border lines any more. Known: the name entry after a win was not
+  checked in widescreen.
 - **3D texture filter (Display > 3D texture filter)** for every textured game: **Off, Bilinear, Sharp bilinear, Trilinear,
   Sharp trilinear**, with **anisotropic filtering 2x / 4x / 8x / 16x** in the trilinear modes. Only the 3D polygons are
   filtered: the HUD, the text layer and the 2D sprites stay sharp. It replaces the Texture smoothing switch: Alpine

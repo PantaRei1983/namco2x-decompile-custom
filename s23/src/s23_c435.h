@@ -9,6 +9,7 @@ typedef struct {
     int type;
     uint16_t absolute_priority, model_blend_factor, light_power, light_ambient;
     int16_t tx, ty, vp_size_x, vp_size_y, vp_offset_x, vp_offset_y;
+    uint32_t tag;                          /* free for a game's list hook (Downhill Bikers: a word's colour) */
     int16_t vp_ext_y;                      /* s23_game.vp_clip_asym: the clip window reaches this many lines further down than vp_size_y */
     float vp_fov;
     uint8_t clip43;                        /* widescreen: a flat screen-plane piece kept inside the 4:3 picture (set in the list snapshot) */
