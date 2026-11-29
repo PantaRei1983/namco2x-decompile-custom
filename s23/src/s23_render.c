@@ -451,8 +451,9 @@ static void render_direct(const s23_render_entry *e)
             float w = 1.f;
             if (mant) { w = (float)mant; while (ex < 0x2E) { w /= 2.0f; ex++; } }
             p->pv[j].p[0] = w;
-            p->pv[j].p[1] = ((src[0] >> 4) + 0.5f) * w;
-            p->pv[j].p[2] = ((src[1] >> 4) + 0.5f + (float)s23_game.direct_v_shift) * w;   /* (s23_game.h direct_v_shift) */
+            const float dh_ = s23_game.direct_uv_edge ? 0.f : 0.5f;   /* (s23_game.h direct_uv_edge) */
+            p->pv[j].p[1] = ((src[0] >> 4) + dh_) * w;
+            p->pv[j].p[2] = ((src[1] >> 4) + dh_ + (float)s23_game.direct_v_shift) * w;   /* (s23_game.h direct_v_shift) */
             p->pv[j].p[3] = (float)(src[4] >> 8) * w;
             p->pv[j].x = (float)((int16_t)src[2] + 320);
             p->pv[j].y = (float)((int16_t)src[3] + 240);
@@ -854,11 +855,20 @@ static void build(s23_built *b)
             b->band[y] = best;
         }
         memset(b->wrap, 0, sizeof b->wrap);
-        if (s23_game.wide_text_wrap) for (int y = 0; y < 480; y++) {   /* (s23_game.h) each edge: a run of 160 columns repeating with period P
-                                                          * (up to 160 columns in from the edge); a side without one borrows the other's -- the
-                                                          * row's pattern is the tile map's, one phase across the row */
+        if (s23_game.wide_text_wrap) for (int y = 0; y < 480; y++) {   /* (s23_game.h) a row whose 48 edge columns are one opaque pen continues
+                                                          * in it; from row wide_text_wrap_y0 down also a run of 160 columns repeating with period P
+                                                          * (up to 160 columns in from the edge; a side without one borrows the other's -- the row's
+                                                          * pattern is the tile map's, one phase across the row). The plain bands are not used */
             const uint16_t *row = &b->mix[y * 640];
+            b->band[y] = 0;
             int pl = 0, bl = 0, pr = 0, br = 0;
+            { int u = (row[0] & 0x8000) != 0; for (int x = 1; x < 48 && u; x++) u = row[x] == row[0]; if (u) { pl = 1; bl = 0; } }
+            { int u = (row[639] & 0x8000) != 0; for (int x = 638; x > 639 - 48 && u; x--) u = row[x] == row[639]; if (u) { pr = 1; br = 639; } }
+            if (y < s23_game.wide_text_wrap_y0 || pl || pr) {
+                const int per[2] = { pl, pr }, base[2] = { bl, br };
+                for (int k = 0; k < 2; k++) { b->wrap[k][y][0] = (uint8_t)per[k]; b->wrap[k][y][1] = (uint8_t)base[k]; b->wrap[k][y][2] = (uint8_t)(base[k] >> 8); b->wrap[k][y][3] = per[k] ? 255 : 0; }
+                continue;
+            }
             for (int s = 0; s <= 160 && !pl; s += 8) for (int P = 1; P <= 128 && !pl; P++) { int same = 1; for (int x = s; x < s + 160 && same; x++) same = row[x] == row[x + P]; if (same) { pl = P; bl = s; } }
             for (int s = 0; s <= 160 && !pr; s += 8) for (int P = 1; P <= 128 && !pr; P++) { int same = 1; for (int x = 639 - s; x > 479 - s && same; x--) same = row[x] == row[x - P]; if (same) { pr = P; br = 640 - s - P; } }
             if (!pl && pr) { pl = pr; bl = br; } else if (!pr && pl) { pr = pl; br = bl; }

@@ -90,8 +90,13 @@ typedef struct {
                                                    * direct quad counts as 4 (the usual 0x24). Downhill Bikers' CONTROLS pages: the race clip in its window
                                                    * (0x20) is over the panels framing the mannequin's view, the mannequin (0x24) under them and over the
                                                    * backdrop -- by priority alone the panels (6) hid the clip (8): the user's 4:17 of the attract footage */
-    int wide_text_wrap;                           /* 1 = widescreen: a text-layer row whose edge is a repeating pattern (160 pixels of it) continues into the side
-                                                   * strip by repeating it (Downhill Bikers: the COURSE PREVIEW tread bar, the dithered strip over the HUD) */
+    int wide_text_wrap;                           /* 1 = widescreen: a text-layer row whose 48 edge columns are one pen continues into the side strip in that pen
+                                                   * (Downhill Bikers: the black lines of HOW TO RIDE, also beside its box), and from row wide_text_wrap_y0 down
+                                                   * a row whose edge repeats (160 pixels of it) repeats it (the dithered strip over the race HUD); the plain
+                                                   * full-row bands are not used (the tread bars with their titles stay 4:3) */
+    int wide_text_wrap_y0;
+    int direct_uv_edge;                           /* 1 = direct quads sample their texture range as written (no +0.5 texel, MAME's): Downhill Bikers' full-screen
+                                                   * pictures showed the next texel column / row along their right and bottom edge (coloured dashes) */
     int wide_fill;                                /* 1 = widescreen: a flat full-screen model rectangle that reaches a 4:3 edge goes on into the side strip
                                                    * (copies of its edge slice: src/s23_render.c wide_fill_models) -- Downhill Bikers' ranking page */
     int (*poly_solid)(const void *entry, int tbase, int u0, int v0, int u1, int v1, uint32_t *rgb);   /* optional, per model polygon (its raw

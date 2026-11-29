@@ -247,10 +247,12 @@ static void dh_bio(s23_render_list *l)
     for (int k = 0; k < nkeep && l->count < S23_RENDER_MAX; k++) l->e[l->count++] = keep[k];
 }
 
-/* WIDESCREEN (16:9 on): the flat 2D pictures -- the direct quads: the attract pages' cream backdrop, the tread bars, the panels framing a
- * model window, the race HUD bar -- end at the 4:3 edges. A quad that reaches an edge is continued into the side strip by copies of a slice
- * at that edge: as wide as the texture's own period there (its texels repeat: the backdrop's stripes, the treads), else one 16-pixel tile.
- * The panels that mask a model window's overflow then mask it in the strips too. 4:3 is untouched. */
+/* WIDESCREEN (16:9 on): the flat 2D pictures end at the 4:3 edges. Two kinds of direct quad that reach an edge are continued into the side
+ * strip, by copies of a slice at that edge as wide as the texture's own period there (else one 16-pixel tile): the pages' backdrops and the
+ * panels framing a model window (texture page 0xA000, palette 0x5100: the attract's cream and blue-striped pages, the selections) -- the
+ * panels then mask the model's overflow in the strips too -- and the race HUD bar (page 0x9000, palette 0x7400, at the bottom). Not the
+ * tread bars with their titles, not the dark gradient pages (the warning, GAME OVER), and nothing in a frame whose bike pictures (page
+ * 0x1000) reach an edge (the Results' scrolling tiles). 4:3 is untouched. */
 static const uint8_t *dh_tex; static const uint32_t *dh_tm; static const uint8_t *dh_ta;
 static int dh_texel(uint32_t u, uint32_t v)            /* the pen at texel u, v (MAME texture_lookup, without the palette) */
 {
@@ -269,12 +271,19 @@ static void dh_wide_fill(s23_render_list *l, int ex)
 {
     if (!dh_tex) { void s23_render_assets(const uint8_t **, const uint32_t **, const uint8_t **); s23_render_assets(&dh_tex, &dh_tm, &dh_ta); if (!dh_tex) return; }
     const int n0 = l->count;
+    for (int i = 0; i < n0; i++) {                       /* the Results page: no strips at all */
+        const s23_render_entry *e = &l->e[i];
+        if (e->type != S23_RE_DIRECT || ((e->d[2] & 0xF) << 12 | ((e->d[2] >> 7) & 1) << 16) != 0x1000) continue;
+        for (int k = 0; k < 4; k++) if (DQ_X(e, k) <= 0 || DQ_X(e, k) >= 640) return;
+    }
     for (int i = 0; i < n0; i++) {
         const s23_render_entry *e = &l->e[i];
         if (e->type != S23_RE_DIRECT || e->vp_size_x != 320 || e->vp_size_y != 240 || e->vp_offset_x || e->vp_offset_y) continue;
         int x0 = 9999, x1 = -9999, y0 = 9999, y1 = -9999;
         for (int k = 0; k < 4; k++) { if (DQ_X(e, k) < x0) x0 = DQ_X(e, k); if (DQ_X(e, k) > x1) x1 = DQ_X(e, k); if (DQ_Y(e, k) < y0) y0 = DQ_Y(e, k); if (DQ_Y(e, k) > y1) y1 = DQ_Y(e, k); }
         if (x1 - x0 < 16 || (x0 > 0 && x1 < 640)) continue;
+        { const int tb_ = (e->d[2] & 0xF) << 12 | ((e->d[2] >> 7) & 1) << 16, pal_ = e->d[2] & 0x7F00;
+          if (!((tb_ == 0xA000 && pal_ == 0x5100) || (tb_ == 0x9000 && pal_ == 0x7400 && y0 >= 400))) continue; }
         int ok = 1, ua = 0, ub = 0, va = 0, vb = 0;            /* an upright rectangle, u along x only, v along y only */
         for (int k = 0; k < 4 && ok; k++) {
             const int x = DQ_X(e, k), y = DQ_Y(e, k);
@@ -340,7 +349,7 @@ static void dh_letter_words(s23_render_list *l)
             const int c = l->e[j].model - DH_GLYPH_A;
             if (c == 'g' - 'a') has_g = 1; if (c == 'o' - 'a') has_o = 1;
         }
-        const uint32_t rgb = l->e[i].vp_size_y == 240 ? 0x019D31u            /* a whole-screen page: the ranking's initials */
+        const uint32_t rgb = l->e[i].vp_size_y == 240 && j - i <= 3 ? 0x019D31u   /* three letters on a whole-screen page: the ranking's initials */
                            : (has_g && has_o && j - i <= 3) ? 0xE27106u : 0xCF1906u;
         for (int k = i; k < j; k++) l->e[k].tag = rgb;
         i = j;
@@ -374,7 +383,8 @@ const s23_game_t s23_game = {
     .vp_clip_asym = 1,                            /* the race view down to the bottom line (include/s23_game.h) */
     .backup_ready = dh_backup_ready, .list_hook = dh_list_hook,
     .wide_fill = 1,                               /* 16:9: full-screen picture models into the side strips (include/s23_game.h) */
-    .wide_text_wrap = 1,                          /* 16:9: the text rows' patterns into the side strips (include/s23_game.h) */
+    .wide_text_wrap = 1, .wide_text_wrap_y0 = 392,  /* 16:9: the text layer's black lines and the HUD's dithered strip (include/s23_game.h) */
+    .direct_uv_edge = 1,                          /* the full-screen pictures without the next texel along their edges (include/s23_game.h) */
     .poly_solid = dh_poly_solid,                  /* the letters in one colour (include/s23_game.h) */
     .uv_edge = 1,                                 /* the title logo's right and bottom edge without the next texels (include/s23_game.h) */
     .shade_full = 1,                              /* the sky dome's bright rim (include/s23_game.h) */
