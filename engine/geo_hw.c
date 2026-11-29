@@ -198,6 +198,13 @@ static void quad_fixed(int32_t color, uint32_t addr, int32_t polyshift,
         int32_t x = pt_read(0x8 + i * 3 + addr);
         int32_t y = pt_read(0x9 + i * 3 + addr);
         int32_t z = pt_read(0xa + i * 3 + addr);
+        if (g_view.mh_on) {                       /* the full-precision product (geo_hw.h mh): x, y, z 24-bit, |mh| <= 3 x 2^30: < 2^56 */
+            const int64_t (*h)[3] = g_view.mh;
+            vx[i] = (int32_t)((x * h[0][0] + y * h[1][0] + z * h[2][0]) >> 30) + t[0];
+            vy[i] = (int32_t)((x * h[0][1] + y * h[1][1] + z * h[2][1]) >> 30) + t[1];
+            vz[i] = (int32_t)((x * h[0][2] + y * h[1][2] + z * h[2][2]) >> 30) + t[2];
+            continue;
+        }
         vx[i] = (int32_t)(((int64_t)x * m[0][0] + (int64_t)y * m[1][0] +
                            (int64_t)z * m[2][0]) >> 15) + t[0];
         vy[i] = (int32_t)(((int64_t)x * m[0][1] + (int64_t)y * m[1][1] +
