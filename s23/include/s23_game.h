@@ -7,6 +7,8 @@
 #include <stdint.h>
 #include <stddef.h>
 #include "eng/romzip.h"
+struct f2mc_cpu;
+enum { S23_CTL_DEFAULT = 0, S23_CTL_BIKE = 2 };
 
 /* the board's interrupt SOURCES (MAME namcos23.cpp MAIN_*_IRQ); each game's table says which Cause bit (IP2..IP7) a source drives */
 enum { S23_SRC_VBLANK, S23_SRC_C361, S23_SRC_SUB, S23_SRC_C435, S23_SRC_C422, S23_SRC_C450, S23_SRC_C451, S23_SRC_RS232, S23_SRC_TIMER, S23_SRC_N };
@@ -18,6 +20,9 @@ typedef struct {
     const char *tag;                              /* "tc2": the cfg / backup / log file names */
     int cz_fog;                                   /* 1 = draw the C412 depth fog (CZ flag + PCZ table, Super 22's model: src/s23_render.c). Angler King on;
                                                    * TC2 asks for it too (frame 3720's forest) but stays off until checked (the author's 0.10) */
+    int alpha_match;                              /* 1 = the C404 polygon alpha applies to the palette EQUAL to the alpha colour (and type bit 21), not to
+                                                   * every other one (MAME's rule): Motocross Go!'s result screen sets alpha 0xBC, colour 0 -- with MAME's
+                                                   * rule the rider, the mechanic and the bike all went see-through, on the arcade they are solid */
     int lit_raw_normal;                           /* 1 = a light-mode-3 normal is NOT normalised: its length is the brightness, 511 = 1 (MAME normalises it).
                                                    * Panic Park's stages bake their light into it: Electric Panic's wall panels carry normals 12 long (dark)
                                                    * and 128 / 256 long where the current runs (lit), as the arcade shows them; the characters' are ~511 */
@@ -222,6 +227,15 @@ typedef struct {
                                                    * Gunmen Wars waits for its vblank flag so (19% of the main thread, measured) */
     const struct s23_link_ops *link;              /* optional: the game's OWN cabinet link in place of the C422 twin-cabinet one (src/s23_c422.c);
                                                    * Gunmen Wars: the GMEN boards' IEEE 1394 bus (gunwars/src/gw_link.c). NULL = the C422 */
+    /* a SECOND JVS board chained behind the ASCA-3: the Motocross Go! AMC (MB90611A, src/s23_amc.c) -- rom_amc NULL = none. Its program is the
+     * game's TRANSLATION (tools/f2mc16/f2mc_translate.py): amc_run, and amc_check(rom, size) = the ROM holds what was translated */
+    int (*rom_amc)(const char *dir, uint8_t *dst, size_t n);
+    int controls;                                 /* the cabinet's controls (src/s23_input.c): 0 = the light gun, or Angler King's rod on an ASCA-3
+                                                   * game; S23_CTL_BIKE = Motocross Go!'s motorbike (steering + bank, throttle, brake, start, view, select) */
+    uint16_t analog_init[8];                      /* the ASCA-3's analogue inputs at power-on where non-zero (MAME's constants: Motocross Go!'s channel 4
+                                                   * "FREEZE/RELAY", 0x200 -- below it the game reports BANK ERR) */
+    void (*amc_run)(struct f2mc_cpu *c);
+    int (*amc_check)(const uint8_t *rom, uint32_t size);
 } s23_game_t;
 
 /* A GAME'S OWN CABINET LINK (s23_game.link): the engine calls these where it would call the C422's (src/s23_c422.c) */

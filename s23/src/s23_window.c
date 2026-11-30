@@ -37,7 +37,7 @@
 #include "eng/ss22_host.h"
 #include "s23_build.h"
 #include "s23_game.h"
-extern const ss22_input_game s23_input_game, ak_input_game;
+extern const ss22_input_game s23_input_game, ak_input_game, mx_input_game;
 
 int g_eng_hud_edges_on;                       /* eng_display.c's widescreen-HUD switch: no 2D HUD to move on this board yet */
 void s23_text_render(uint32_t *rgba);
@@ -203,7 +203,7 @@ int s23_window_open(int scale, int fullscreen)
     fprintf(stderr, "[HOST] OpenGL: %s; display %d Hz, %s\n", (const char *)glGetString(GL_RENDERER), vs.hz, eng_vsync_mode(&vs));
     if (!eng_ui_init(win, s23_game.window_title)) fprintf(stderr, "[HOST] no menu\n");
     if (party_hint[0]) { void eng_ui_set_hint(const char *, int); eng_ui_set_hint(party_hint, 60 * 15); }   /* party: whose picture this is */
-    ss22_input_init(s23_game.input ? (const ss22_input_game *)s23_game.input : s23_game.io_asca3 ? &ak_input_game : &s23_input_game);                    /* the controls (keys, mouse, light gun, pads) and the menu's Controls page */
+    ss22_input_init(s23_game.input ? (const ss22_input_game *)s23_game.input : s23_game.controls == S23_CTL_BIKE ? &mx_input_game : s23_game.io_asca3 ? &ak_input_game : &s23_input_game);                    /* the controls (keys, mouse, light gun, pads) and the menu's Controls page */
     eng_ui_add_page(ss22_input_page());
     if (!party_hint[0] && eng_pad_present()) eng_ui_set_hint(ENG_PAD_MENU_HINT, 60 * 8);   /* a pad has no Esc: how to reach the menu (as engine/ss22_host.c) */
     { void s23_subs_ui_init(void); s23_subs_ui_init(); }   /* English subtitles (src/s23_subs.c): only a game with a table */
@@ -417,7 +417,7 @@ static int pass(int new_frame)
       if (new_frame && at > 0 && ++n == at) { eng_ui_goto(mp, mr); eng_ui_set_open(true); ss22_input_neutral();
           for (const char *k = getenv("S23_MENU_KEYS"); k && *k; k++) eng_ui_nav(*k); }
     }
-    if (eng_ui_is_open() || paused) ss22_input_neutral(); else if (new_frame) ss22_input_update();
+    if (eng_ui_is_open() || paused) ss22_input_neutral(); else if (new_frame) { ss22_input_update(); if (s23_game.rom_amc) { double s23_amc_force(void); ss22_input_motor_force(s23_amc_force()); } }
     eng_vsync_want(&vs, g_eng_disp.fps);
     /* A FIXED PICTURE RATE (Display > Frame rate other than 60, Auto on a 60+ Hz display), the game running: POLLED PRESENTATION -- the
      * frame on screen keeps its ticks to the end of its period, then this one's pictures are prepared and served on their ticks, also

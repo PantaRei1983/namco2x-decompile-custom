@@ -70,7 +70,8 @@ void s23_render_init(const char *dir)
     if (ccrl_half) memcpy(tmlrom + 0x100000, tmlrom, 0x200000);   /* half-size map: mirror it, as MAME's tileid mask wraps */
     ok &= load(dir, s23_game.ccrh, tmhrom, 0x200000);
     const uint32_t cgsz = s23_game.cg_chip ? s23_game.cg_chip : 0x800000;
-    for (int c = 0; c < 4; c++) ok &= load(dir, s23_game.cg[c], texrom + c * cgsz, cgsz);
+    for (int c = 0; c < 4; c++)                       /* a NULL chip (Motocross Go! has three) reads 0xFF: MAME's ROMREGION_ERASEFF */
+        if (s23_game.cg[c]) ok &= load(dir, s23_game.cg[c], texrom + c * cgsz, cgsz); else memset(texrom + c * cgsz, 0xFF, cgsz);
     for (uint32_t o = 4 * cgsz; o < 0x2000000; o += 4 * cgsz) memcpy(texrom + o, texrom, 4 * cgsz);   /* a smaller set wraps */
     if (s23_game.spr[0] && (sprrom = malloc(0x1000000)))   /* GORgON's sprite tiles (MAME region "sprites") */
         for (int c = 0; c < 4; c++) ok &= load(dir, s23_game.spr[c], sprrom + c * 0x400000, 0x400000);
@@ -150,7 +151,7 @@ static void project(pvert *v, int vp_size_x, int vp_size_y, float fov)
 static void effects(poly *p, int color_for_alpha, int type_bit21, int h, int nofog)
 {
     p->fog = !nofog;                                      /* the bit above the 7-bit palette: no depth fog (Super 22's C-fog gate) */
-    p->alpha_enabled = (color_for_alpha & 0x7F) != GFX.alpha_color || type_bit21;
+    p->alpha_enabled = (s23_game.alpha_match ? (color_for_alpha & 0x7F) == GFX.alpha_color : (color_for_alpha & 0x7F) != GFX.alpha_color) || type_bit21;
     p->blend = (h >> 10) & 1;
     p->prioverchar = 2;                                   /* text covered by a polygon is drawn again over it (MAME: 2 for polygons) */
 }
