@@ -83,5 +83,9 @@ const s23_game_t s23_game = {
     .alpha_match = 1,                             /* the result screen's rider and mechanic solid, not see-through (../s23/include/s23_game.h) */
     .cmode1_over_text = 1,                        /* the film's letter masks over the film (../s23/include/s23_game.h) */
     .beam_plain = 1,                              /* the attract film: the beam counter as a plain line count (../s23/include/s23_game.h) */
+    .beam_wait_lo = 0x8005BF38u, .beam_wait_hi = 0x8005BF38u,   /* the main loop's "wait for line 520" calls 0x8005BF30 (read the counter
+                                                   * until two reads agree) back to back: ~260000 reads a frame in the race, the PC held at 50-56 fps.
+                                                   * Only its first read: a repeat within 256 cycles on the same line = a caller doing nothing else,
+                                                   * fast-forwarded to the next line (../s23/src/s23_screen.c poll_skip; the same cycles pass) */
     .analog_init = { 0x8000, 0x8000, 0x8000, 0x8000, 0x0200 },   /* MAME motoxgo: analog_input<4> = 0x200 (FREEZE/RELAY; below = BANK ERR) */
 };
