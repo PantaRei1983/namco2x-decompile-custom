@@ -20,9 +20,6 @@ typedef struct {
     const char *tag;                              /* "tc2": the cfg / backup / log file names */
     int cz_fog;                                   /* 1 = draw the C412 depth fog (CZ flag + PCZ table, Super 22's model: src/s23_render.c). Angler King on;
                                                    * TC2 asks for it too (frame 3720's forest) but stays off until checked (the author's 0.10) */
-    int alpha_match;                              /* 1 = the C404 polygon alpha applies to the palette EQUAL to the alpha colour (and type bit 21), not to
-                                                   * every other one (MAME's rule): Motocross Go!'s result screen sets alpha 0xBC, colour 0 -- with MAME's
-                                                   * rule the rider, the mechanic and the bike all went see-through, on the arcade they are solid */
     int beam_plain;                               /* 1 = the beam counter (0x0682000A) reads as a plain line count, 0 where the picture enters vblank (as on
                                                    * Evolution 2), not MAME's line * 2 | vblank: Motocross Go!'s attract film decodes "while the count < 485"
                                                    * from just after vblank and waits at 520 for the wrap below 12 -- in MAME's format the count is already
@@ -114,6 +111,9 @@ typedef struct {
                                                    * pictures showed the next texel column / row along their right and bottom edge (coloured dashes) */
     int wide_fill;                                /* 1 = widescreen: a flat full-screen model rectangle that reaches a 4:3 edge goes on into the side strip
                                                    * (copies of its edge slice: src/s23_render.c wide_fill_models) -- Downhill Bikers' ranking page */
+    int (*alpha_entry)(const void *entry);        /* optional, per model entry (an s23_render_entry, src/s23_c435.h): 0 = the C404 polygon alpha never applies
+                                                   * to its polygons. Motocross Go!'s result screen: only the stadium behind fades, the rider, the bike and
+                                                   * the mechanic stay solid (the author's call until arcade footage shows it) */
     int (*poly_solid)(const void *entry, int tbase, int u0, int v0, int u1, int v1, uint32_t *rgb);   /* optional, per model polygon (its raw
                                                    * uv box): 1 = draw it in one colour *rgb, 2 = *rgb where the texel's pen is 0 and nothing elsewhere (unused yet).
                                                    * Downhill Bikers' letters: their texture is noise on every board we can emulate, solid colours on the
@@ -157,6 +157,8 @@ typedef struct {
                                                    * transparent texels: System 23 has none, only the stencil, which the pre-pass honours) */
     uint32_t beam_wait_lo, beam_wait_hi;          /* 0, or the game's routine that does nothing but wait on the beam counter (0x0682000A): its
                                                    * reads are fast-forwarded to the next line (src/s23_screen.c poll_skip). Crisis Zone's ticker wait */
+    uint32_t beam_wait_ra;                        /* 0, or the only return address ($ra) for which beam_wait_lo..hi is fast-forwarded: Motocross Go!'s
+                                                   * counter routine also serves the boot's data ROM check, one line skipped per item slowed it */
     uint16_t c417_status;                         /* the C417 status read's fixed bits (MAME: System 23 0x008E; crszone_state::c417_status_r 0) | test mode << 15 */
     uint16_t gun_x0, gun_xw, gun_y0, gun_yh;      /* the light gun's port range (MAME JVS_SCREEN_POSITION_INPUT_X1/Y1 PORT_MINMAX): first value + width */
     uint8_t io_6001_held;                         /* bits of the I/O board's 0x6001 that read as PRESSED always (MAME namco_tss_io_device::in_r: bit 3 =

@@ -151,7 +151,7 @@ static void project(pvert *v, int vp_size_x, int vp_size_y, float fov)
 static void effects(poly *p, int color_for_alpha, int type_bit21, int h, int nofog)
 {
     p->fog = !nofog;                                      /* the bit above the 7-bit palette: no depth fog (Super 22's C-fog gate) */
-    p->alpha_enabled = (s23_game.alpha_match ? (color_for_alpha & 0x7F) == GFX.alpha_color : (color_for_alpha & 0x7F) != GFX.alpha_color) || type_bit21;
+    p->alpha_enabled = (color_for_alpha & 0x7F) != GFX.alpha_color || type_bit21;
     p->blend = (h >> 10) & 1;
     p->prioverchar = 2;                                   /* text covered by a polygon is drawn again over it (MAME: 2 for polygons) */
 }
@@ -376,6 +376,7 @@ static void render_model(const s23_render_entry *e)
         if (p->n >= 3 && finish(p, e, (int)((h & 0x300) >> 8), polyshift, 17, 0x1FFFF, 0xFFFC0000u)) {
             p->stencil = stencil; p->cmode = cmode; p->tbase = tbase; p->color_base = color << 8; p->boost = 0;
             effects(p, color, (int)((type >> 21) & 1), (int)h, (int)((h >> 31) & 1));
+            if (s23_game.alpha_entry && !s23_game.alpha_entry(e)) p->alpha_enabled = 0;   /* the game's own: no polygon alpha here */
             if (s23_game.over_text && s23_game.over_text(e->model)) p->prioverchar = 7;   /* the game's own: over the text layer */
             if (s23_game.cmode1_over_text && (cmode & 7) == 1) p->prioverchar = 7;   /* MAME render_direct_poly's rule, for models (s23_game.h) */
             p->solid = 0;

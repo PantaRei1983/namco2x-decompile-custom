@@ -154,7 +154,8 @@ int s23_screen_read(uint32_t p, int size, uint32_t *v)
     if (size != 2) return 0;
     int vb;
     if (p == 0x0682000Au) { const uint32_t l = vpos_now(&vb); cause(S23_SRC_C361, 0); *v = (s23_game.evo2 || s23_game.beam_plain) ? (l + 525u - EVO2_VPOS_ZERO) % 525u : (l * 2) | (uint32_t)vb;
-        if (s23_game.beam_wait_hi && rr_pc >= s23_game.beam_wait_lo && rr_pc <= s23_game.beam_wait_hi) poll_skip(l);
+        if (s23_game.beam_wait_hi && rr_pc >= s23_game.beam_wait_lo && rr_pc <= s23_game.beam_wait_hi
+            && (!s23_game.beam_wait_ra || (uint32_t)RG8(0xF8) == s23_game.beam_wait_ra)) poll_skip(l);
         { static int lg = -1; static uint32_t fr = ~0u; if (lg < 0) lg = getenv("S23_VPLOG") != NULL;   /* $S23_VPLOG: the line of each frame's first beam read */
           extern uint32_t rr_frame; if (lg && rr_frame != fr) { fr = rr_frame; fprintf(stderr, "[VP] %u %u\n", rr_frame, l); } }
         return 1; }

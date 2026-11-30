@@ -13,13 +13,16 @@ Ported to this fork from [spacestate1's namco22-decompile 0.11.0](https://github
 the translated H8 and AMC programs, the AMC board model): the game runs on `../s23`, with the fork's display options (the 3D texture filters
 -- bilinear, sharp bilinear, trilinear, sharp trilinear, anisotropic 2x-16x -- widescreen, motion smoothing) and fixes of its own:
 
-- the result screen's rider and mechanic are solid, not see-through (`alpha_match`, ../s23/include/s23_game.h);
+- on the result screen only the stadium behind fades; the rider, the bike and the mechanic stay solid, not see-through as in MAME
+  (`alpha_entry`, src/mx_game.c -- to be checked against arcade footage);
 - **the attract's film plays** (black in MAME too). It is in the data ROM (0x08D00000-0x08FC5490: a table of 266 compressed frames), and
   the game decodes it into the text layer's character RAM, a slice at a time, "while the beam counter < 485", from just after vblank.
   The counter on this board is a plain line count that starts at vblank (as on Evolution 2), not MAME's `line * 2 | vblank`: there it
   read 960 already, nothing was decoded and the picture stayed empty (`beam_plain`). The masks with the MOTOCROSS GO! letters cut out
   are colour-mode-1 polygons that stay over the text layer (`cmode1_over_text`, MAME's rule for direct polygons). Found by watching
   500 GP in MAME, whose film is read from its data ROM into the same character RAM.
+- with that counter the main loop waits for line 520 reading it back to back (~260000 reads a frame in the race: 50-56 fps on a PC
+  with the CPU almost idle); those reads are fast-forwarded line by line (`beam_wait_*`, the same emulated time passes).
 
 ## Download
 

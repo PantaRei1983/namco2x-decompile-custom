@@ -60,6 +60,18 @@ void mx_amc_run(struct f2mc_cpu *c);                 /* gen/mx_amc.c */
 int mx_amc_run_check(const uint8_t *rom, uint32_t size);
 void mx_amc_run_trap(struct f2mc_cpu *c) { void s23_amc_trap(struct f2mc_cpu *); s23_amc_trap(c); }
 
+#include "../../s23/src/s23_c435.h"
+/* THE RESULT SCREEN'S FADE: the game sets the C404 polygon alpha (0xBC, colour 0) on the result screen only. MAME's rule fades every
+ * polygon whose colour is not 0 -- the stadium, but also the rider, the bike and the mechanic, which looked like ghosts. Until arcade
+ * footage settles it, only the scenery fades: the people and the bike stand a few metres from the camera (view-space translation
+ * under 3000), the stadium's pieces 80000 and more away */
+static int mx_alpha_entry(const void *entry)
+{
+    const s23_render_entry *e = entry;
+    const double x = e->v[0], y = e->v[1], z = e->v[2];
+    return x * x + y * y + z * z > 16384.0 * 16384.0;
+}
+
 const s23_game_t s23_game = {
     .title = "Motocross Go!", .tag = "motoxgo", .window_title = "Motocross Go!", .mame_set = "motoxgo",
     .io_asca3 = 1,                                /* the JVS board an ASCA-3 (MAME namco_asca_3a_device = namco_asca_3_device + its ROM) */
@@ -80,12 +92,14 @@ const s23_game_t s23_game = {
     .wave = { "mg1wavel.2c", "mg1waveh.2a" },
     .rom_amc = rom_amc, .amc_run = mx_amc_run, .amc_check = mx_amc_run_check,
     .controls = S23_CTL_BIKE,
-    .alpha_match = 1,                             /* the result screen's rider and mechanic solid, not see-through (../s23/include/s23_game.h) */
+    .alpha_entry = mx_alpha_entry,                /* the result screen: the stadium fades, the rider, bike and mechanic stay solid */
     .cmode1_over_text = 1,                        /* the film's letter masks over the film (../s23/include/s23_game.h) */
     .beam_plain = 1,                              /* the attract film: the beam counter as a plain line count (../s23/include/s23_game.h) */
-    .beam_wait_lo = 0x8005BF38u, .beam_wait_hi = 0x8005BF38u,   /* the main loop's "wait for line 520" calls 0x8005BF30 (read the counter
-                                                   * until two reads agree) back to back: ~260000 reads a frame in the race, the PC held at 50-56 fps.
-                                                   * Only its first read: a repeat within 256 cycles on the same line = a caller doing nothing else,
-                                                   * fast-forwarded to the next line (../s23/src/s23_screen.c poll_skip; the same cycles pass) */
+    .beam_wait_lo = 0x8005BF38u, .beam_wait_hi = 0x8005BF38u, .beam_wait_ra = 0x80000C3Cu,   /* the main loop's "wait for line 520"
+                                                   * (0x80000C34) calls 0x8005BF30 (read the counter until two reads agree) back to back: ~260000
+                                                   * reads a frame in the race, the PC held at 50-56 fps. Only that caller, only the first read: a
+                                                   * repeat within 256 cycles on the same line is fast-forwarded to the next line (../s23/src/s23_screen.c
+                                                   * poll_skip; the same cycles pass). The boot's data ROM check calls it too, between items: skipped
+                                                   * there, it took 300 frames longer */
     .analog_init = { 0x8000, 0x8000, 0x8000, 0x8000, 0x0200 },   /* MAME motoxgo: analog_input<4> = 0x200 (FREEZE/RELAY; below = BANK ERR) */
 };
