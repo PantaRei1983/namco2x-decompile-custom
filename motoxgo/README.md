@@ -43,17 +43,19 @@ Windows: `./build-windows.sh` (MinGW-w64 cross compiler) after `./build.sh`.
 |---|---|---|
 | Coin (two a game) | `5` | Back |
 | Start | `1`, `Enter` | Start |
-| Lean the bike (and turn the bars) | the arrow keys, `A` / `D` | LT / RT (how far you pull), the left stick |
-| Throttle | `X`, `Up` | A, RB |
-| Brake | `Z`, `Down` | B, LB |
+| Bank (lean the bike) | `Left` / `Right`, `A` / `D` | the left stick left / right, LT / RT (how far you pull) |
+| Steer (the handlebar) | `Up` / `Down` | the left stick up / down |
+| Throttle | `X`, `Space` | A, RB |
+| Brake | `Z`, `Left Shift` | B, LB |
 | View | `V` | Y |
 | Menu selection up / down | `W` / `S`, `PageUp` / `PageDown` | D-pad |
 | Test switch / Service | `F2` / `9` | |
 | Menu | `Esc` | R3 |
 
 Every key and button can be changed in Esc > Controls. A steering wheel with pedals works too, and a wheel with force feedback gets the
-handlebar motor the game drives (Esc > Controls > Force feedback; 0 % is off). `bike_lean = 30` in `motoxgo.cfg` sets how far a full
-stick leans the bike (percent of the cabinet's range).
+handlebar motor the game drives (Esc > Controls > Force feedback; 0 % is off). Bank and Steering are two separate axes, as in MAME
+(Bank = X, Steering = Y), and both reach the cabinet's whole range; `bike_lean` / `bike_steer` in `motoxgo.cfg` (percent, default
+100) narrow them.
 
 ## What works
 

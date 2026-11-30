@@ -11,7 +11,8 @@
 #include <SDL2/SDL.h>
 #include "eng_ui.h"
 
-enum { SS22_AX_NONE = 0, SS22_AX_WHEEL_LEFT, SS22_AX_WHEEL_RIGHT, SS22_AX_PEDAL1, SS22_AX_PEDAL2 };
+enum { SS22_AX_NONE = 0, SS22_AX_WHEEL_LEFT, SS22_AX_WHEEL_RIGHT, SS22_AX_PEDAL1, SS22_AX_PEDAL2,
+       SS22_AX_Y_UP, SS22_AX_Y_DOWN };     /* the second stick axis (ss22_input_game.stick_y_axis) */
 #define SS22_PAD(b) (1u << (b))              /* an SDL_CONTROLLER_BUTTON_* in an action's pad mask */
 
 typedef struct {
@@ -49,7 +50,11 @@ typedef struct {
     /* a pad's TRIGGERS steer instead of working the pedals (Motocross Go!'s lean: LT one way, RT the other, as far as each is pulled); the
      * pedals then come from the actions' pad buttons (an action with an axis and a pad mask: held = that pedal or that wheel direction) */
     bool triggers_steer;
+    /* a SECOND AXIS (Motocross Go!'s Steering, the cabinet's handlebar, apart from the lean): the left stick's Y and the actions with
+     * SS22_AX_Y_UP / _DOWN (keys ramp like the wheel's), the result in g_ss22_axis_y over the wheel's range (up = wheel_min) */
+    bool stick_y_axis;
 } ss22_input_game;
+extern unsigned g_ss22_axis_y;
 
 void ss22_input_init(const ss22_input_game *g);         /* after the settings file is loaded: the key bindings, the pads */
 const eng_ui_page *ss22_input_page(void);
