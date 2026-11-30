@@ -1,5 +1,5 @@
 
-# [Namco 2x version 0.10.5f](https://github.com/PantaRei1983/namco2x-decompile-custom/releases/tag/v0.10.5f): Arcade Custom Decompiled Version with various game fixes made by [LuKa-86](https://github.com/LuKa-86) and me, plus Ridge Racer, Panic Park and Downhill Bikers full decompiled and advanced texture filtering (bilinear/sharp bilinear/trilinear or sharp trilinear+anisotropic 2x-4x-8x-16x) made by myself with AI Claude Opus 5.5 Support.
+# [Namco 2x version 0.11.0f](https://github.com/PantaRei1983/namco2x-decompile-custom/releases/tag/v0.11.0f): Arcade Custom Decompiled Version with various game fixes made by [LuKa-86](https://github.com/LuKa-86) and me, plus Ridge Racer, Panic Park and Downhill Bikers full decompiled and advanced texture filtering (bilinear/sharp bilinear/trilinear or sharp trilinear+anisotropic 2x-4x-8x-16x) made by myself with AI Claude Opus 5.5 Support.
 
 **A fork of [namco22-decompile](https://github.com/spacestate1/namco22-decompile) by
 [spacestate1](https://github.com/spacestate1).**
@@ -192,6 +192,9 @@ grown into a way to **keep other Namco machines of that era running** with a mod
 - **Ridge Racer 2 / Rave Racer (and every System 22 / Super System 22 sub-window): the rear-view mirror stays inside its
   frame.** The picture spilled one pixel past the frame on the left and top: the window's edges kept their half pixel
   (`engine/slave_list.c`), where MAME holds them as whole pixels. Now the same as MAME at every resolution and in 4:3 or 16:9.
+- **Motocross Go! improvements**: 
+   - **The attract film plays**: The film is in the data ROM (0x08D00000-0x08FC5490, 266 compressed frames); the game decodes it into the C361 character RAM "while the beam counter < 485" from just after vblank. On this board the counter is a plain line count from vblank (as on System 23 Evolution 2), not MAME's line * 2 | vblank, where it already read 960 and nothing was ever decoded (black in MAME too): beam_plain. The letter masks are colour-mode-1 polygons that stay over the text layer (MAME's direct-polygon rule): cmode1_over_text. Both flags are off for every other game.
+   - **Bank and Steering on separate axes, with the whole range**.
 - **Alpine Surfer: READY slides in and GO! slides out, row by row, as on the board.** The Super System 22 engine now has the
   scanline interrupt (posirq) and a text layer scrolled line by line: the game moves each pixel row of the word in its
   interrupt handler (MAME: "alpines changes x scroll mid-screen"). Other games that enable the interrupt (Air Combat 22,
