@@ -81,5 +81,7 @@ const s23_game_t s23_game = {
     .rom_amc = rom_amc, .amc_run = mx_amc_run, .amc_check = mx_amc_run_check,
     .controls = S23_CTL_BIKE,
     .alpha_match = 1,                             /* the result screen's rider and mechanic solid, not see-through (../s23/include/s23_game.h) */
+    .cmode1_over_text = 1,                        /* the film's letter masks over the film (../s23/include/s23_game.h) */
+    .beam_plain = 1,                              /* the attract film: the beam counter as a plain line count (../s23/include/s23_game.h) */
     .analog_init = { 0x8000, 0x8000, 0x8000, 0x8000, 0x0200 },   /* MAME motoxgo: analog_input<4> = 0x200 (FREEZE/RELAY; below = BANK ERR) */
 };

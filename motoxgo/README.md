@@ -11,12 +11,15 @@ set, the I/O board's device zip `namco_asca3a.zip` (asca-3a.ic14).
 
 Ported to this fork from [spacestate1's namco22-decompile 0.11.0](https://github.com/spacestate1/namco22-decompile) (the lifted program,
 the translated H8 and AMC programs, the AMC board model): the game runs on `../s23`, with the fork's display options (the 3D texture filters
--- bilinear, sharp bilinear, trilinear, sharp trilinear, anisotropic 2x-16x -- widescreen, motion smoothing) and one fix of its own: the
-result screen's rider and mechanic are solid, not see-through (`alpha_match`, ../s23/include/s23_game.h).
+-- bilinear, sharp bilinear, trilinear, sharp trilinear, anisotropic 2x-16x -- widescreen, motion smoothing) and fixes of its own:
 
-**The attract's movie** (the helmet, the big MOTOCROSS letters, the purple and brown backgrounds) stays black, as in MAME: the game draws
-only the masks and letters over it -- the picture itself is never sent to the System 23 board (no data ROM read, no transfer of any kind
-while it plays), so it comes from outside the board's ROMs.
+- the result screen's rider and mechanic are solid, not see-through (`alpha_match`, ../s23/include/s23_game.h);
+- **the attract's film plays** (black in MAME too). It is in the data ROM (0x08D00000-0x08FC5490: a table of 266 compressed frames), and
+  the game decodes it into the text layer's character RAM, a slice at a time, "while the beam counter < 485", from just after vblank.
+  The counter on this board is a plain line count that starts at vblank (as on Evolution 2), not MAME's `line * 2 | vblank`: there it
+  read 960 already, nothing was decoded and the picture stayed empty (`beam_plain`). The masks with the MOTOCROSS GO! letters cut out
+  are colour-mode-1 polygons that stay over the text layer (`cmode1_over_text`, MAME's rule for direct polygons). Found by watching
+  500 GP in MAME, whose film is read from its data ROM into the same character RAM.
 
 ## Download
 

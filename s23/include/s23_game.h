@@ -23,6 +23,13 @@ typedef struct {
     int alpha_match;                              /* 1 = the C404 polygon alpha applies to the palette EQUAL to the alpha colour (and type bit 21), not to
                                                    * every other one (MAME's rule): Motocross Go!'s result screen sets alpha 0xBC, colour 0 -- with MAME's
                                                    * rule the rider, the mechanic and the bike all went see-through, on the arcade they are solid */
+    int beam_plain;                               /* 1 = the beam counter (0x0682000A) reads as a plain line count, 0 where the picture enters vblank (as on
+                                                   * Evolution 2), not MAME's line * 2 | vblank: Motocross Go!'s attract film decodes "while the count < 485"
+                                                   * from just after vblank and waits at 520 for the wrap below 12 -- in MAME's format the count is already
+                                                   * 960 there, nothing was ever decoded and the film stayed black (in MAME too) */
+    int cmode1_over_text;                         /* 1 = a model polygon of colour mode 1 stays OVER the text layer (prioverchar 7: MAME's render_direct_poly
+                                                   * rule, applied to models too): Motocross Go!'s attract film plays on the text layer and its letter masks
+                                                   * (models 0x48DA/0x48DB, cmode 1) cover it -- under the redrawn text the film filled the whole screen */
     int lit_raw_normal;                           /* 1 = a light-mode-3 normal is NOT normalised: its length is the brightness, 511 = 1 (MAME normalises it).
                                                    * Panic Park's stages bake their light into it: Electric Panic's wall panels carry normals 12 long (dark)
                                                    * and 128 / 256 long where the current runs (lit), as the arcade shows them; the characters' are ~511 */

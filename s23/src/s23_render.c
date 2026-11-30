@@ -377,6 +377,7 @@ static void render_model(const s23_render_entry *e)
             p->stencil = stencil; p->cmode = cmode; p->tbase = tbase; p->color_base = color << 8; p->boost = 0;
             effects(p, color, (int)((type >> 21) & 1), (int)h, (int)((h >> 31) & 1));
             if (s23_game.over_text && s23_game.over_text(e->model)) p->prioverchar = 7;   /* the game's own: over the text layer */
+            if (s23_game.cmode1_over_text && (cmode & 7) == 1) p->prioverchar = 7;   /* MAME render_direct_poly's rule, for models (s23_game.h) */
             p->solid = 0;
             if (s23_game.poly_solid) { uint32_t rgb = 0; const int m = s23_game.poly_solid(e, tbase, ru0, rv0, ru1, rv1, &rgb);   /* (s23_game.h) */
                 if (m) { p->solid = m; p->color_base = (int)(rgb & 0xFFFFFF); p->flat = 1; } }
