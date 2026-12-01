@@ -43,6 +43,11 @@ while IFS='|' read -r keys folder target bin app icon data title zips extra styl
         echo "*** $title: $folder/gen/ has no translated program (*lifted*.c) -- build it once with its build.sh (Ghidra, see its README) first"
         skipped="$skipped $folder"; continue
     fi
+    # the System 23 games' CPU images (boot / prog / sub / io / exio .bin), made from extracted/ by their build.sh: made again here, so a
+    # tree whose build.sh step ran elsewhere builds too (cheap, and the same bytes)
+    if grep -q "tools/make_prog.py extracted" "$G/build.sh" 2>/dev/null; then
+        ( cd "$G" && python3 tools/make_prog.py extracted >/dev/null ) || { echo "*** $title: tools/make_prog.py failed"; failed="$failed $folder"; continue; }
+    fi
     j=$JOBS; case "$HEAVY" in *" $folder "*) j=$HEAVY_JOBS ;; esac
     if ! { cmake -S "$G" -B "$B" "${GEN[@]}" -DCMAKE_C_COMPILER=gcc -DCMAKE_BUILD_TYPE=RelWithDebInfo -DPORTABLE=ON >"$B.log" 2>&1 \
            && cmake --build "$B" --target "$target" -j"$j" >>"$B.log" 2>&1; } || [ ! -x "$B/$target" ]; then
