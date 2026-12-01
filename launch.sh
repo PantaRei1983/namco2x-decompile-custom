@@ -26,6 +26,7 @@
 #   ./launch.sh finfurl      Final Furlong (add a number for the window size: finfurl 2)
 #   ./launch.sh panic        Panic Park (add a number for the window size: panic 2)
 #   ./launch.sh downhill     Downhill Bikers
+#   ./launch.sh 500gp        500 GP
 #
 # Prop Cycle keys:  5 coin, Enter start, arrow keys steer, Space pedal,
 #                   P pause, Esc menu, F12 picture.
@@ -252,6 +253,14 @@ case "$game" in
         rebuild downhill downhill
         cd downhill
         exec ./build/downhill --window "$@"
+        ;;
+    500gp|gp|500|gp500)
+        if [ ! -f 500gp/build/CMakeCache.txt ]; then
+            echo "500 GP is not built yet. Run:  500gp/build.sh /path/to/500gp.zip  (with N22TOOLS set, the first time)"; exit 1
+        fi
+        rebuild 500gp 500gp
+        cd 500gp
+        exec ./build/500gp --window "$@"
         ;;
     panic|panicprk|panicpark)
         if [ ! -f panicprk/build/CMakeCache.txt ]; then

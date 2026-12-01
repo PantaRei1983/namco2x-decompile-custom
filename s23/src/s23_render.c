@@ -634,7 +634,8 @@ static void span(const poly *p, int y, int x0, int x1, const float *s, const flo
           extern uint32_t rr_frame; static long pf = -2; if (pf == -2) { const char *f = getenv("S23_PIXFROM"); pf = f ? atol(f) : 0; }   /* $S23_PIXFROM=frame: from there only */
           if ((long)rr_frame >= pf) for (int j = 0; j < npx; j++) if (vx == pxs[j] && oy == pys[j]) {
               uint8_t pn; const uint32_t cc = tex_lookup(pbase, penshift, penmask, tx, ty + (uint32_t)p->tbase, &pn);
-              fprintf(stderr, "[PIX] f%u %d,%d entry %d model %d tx %X ty %X tbase %X shade %d zkey %07X pen %02X pbase %X rgb %06X\n", rr_frame, vx, oy, p->entry, p->model, tx, ty, p->tbase, (int)(i * ooz), p->zkey, pn, pbase, cc & 0xFFFFFF); } }
+              { int cz = (int)(ooz * 64.0f); if (cz < 0) cz = 0; if (cz > 0x1FFF) cz = 0x1FFF;
+              fprintf(stderr, "[PIX] f%u %d,%d entry %d model %d tx %X ty %X tbase %X shade %d zkey %07X pen %02X pbase %X rgb %06X fog %d/%d cz %X lvl %d\n", rr_frame, vx, oy, p->entry, p->model, tx, ty, p->tbase, (int)(i * ooz), p->zkey, pn, pbase, cc & 0xFFFFFF, rx.fog, p->fog, cz, rx.fogtab ? rx.fogtab[cz] : -1); } } }
         if (!nophoto && s23_game.photo_page && (uint32_t)(ty + (uint32_t)p->tbase - (uint32_t)s23_game.photo_page) < 256u && tx < (uint32_t)S23_PHOTO_W)   /* the camera board's page (any way a polygon reaches it) */
             { c = s23_photo_tex[((ty + (uint32_t)p->tbase - (uint32_t)s23_game.photo_page) & 255) * S23_PHOTO_W + (tx & (S23_PHOTO_W - 1))]; pen = 1; }
         else { ty += (uint32_t)p->tbase; c = p->solid ? (tex_lookup(0, 0, 0xFF, tx, ty, &pen), (uint32_t)p->color_base) : tex_lookup(pbase, penshift, penmask, tx, ty, &pen); }

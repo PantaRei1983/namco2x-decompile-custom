@@ -291,6 +291,19 @@ __pycache__/
 /downhill/*.out
 /downhill/*.log
 
+# 500 GP (500gp/): game files and the translation's working files (made from YOUR ROM), test output
+/500gp/extracted/
+/500gp/gen/
+/500gp/build/
+/500gp/roms/
+/500gp/*.pcode
+/500gp/*.cfg
+/500gp/*.nv
+/500gp/*.rec
+/500gp/*.ppm
+/500gp/*.out
+/500gp/*.log
+
 # The Linux packages (packaging/linux/release-linux.sh)
 /release/
 build-linux/

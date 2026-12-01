@@ -1,0 +1,209 @@
+/* gp_game.c -- 500 GP's table for the System 23 host (../s23/include/s23_game.h): MAME's 500gp set (US, 5GP3 Ver. C) on Namco SUPER
+ * System 23 (MAME machine ss23: the System 23 map and clocks, as Angler King), with the FCA-1 I/O board (JVS namco_fca10: the H8/3334 program
+ * of the ASCA-3 under the FCA-1 name, as Angler King's). Values from MAME's namcos23.cpp (namcoss23_state::_500gp, ROM_START(500gp),
+ * INPUT_PORTS_START(500gp)) and namcoio.cpp (namco_asca_1_device::in_r, adc_r). */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "s23_game.h"
+
+/* The I/O board's JVS identification string, at 0x1082 in its ROM: MAME's current device ROM (asc3_io-c.ic14, namco_fca10.zip) names the
+ * board "ASCA-3;Ver2.04", the older dump in 500gp.zip (asc3_io-c1.ic14) "FCA-1;Ver1.00" -- the board 500 GP shipped with. The 8 KB of
+ * program are the same; the newer dump is turned into the older one on unpacking (as Angler King's, ../aking/src/ak_game.c). */
+#define GP_IO_ID_AT 0x1082
+static const char gp_id_asca3[] = "namco ltd.;ASCA-3;Ver2.04;JPN,Multipurpose + Rotary Encoder";
+static const char gp_id_fca1[]  = "namco ltd.;FCA-1;Ver1.00;JPN,Multipurpose + Rotary Encoder";
+static void gp_io_fca1(uint8_t *d, uint32_t n)
+{
+    if (n < GP_IO_ID_AT + sizeof gp_id_asca3 || memcmp(d + GP_IO_ID_AT, gp_id_asca3, sizeof gp_id_asca3)) return;
+    memset(d + GP_IO_ID_AT, 0, sizeof gp_id_asca3);
+    memcpy(d + GP_IO_ID_AT, gp_id_fca1, sizeof gp_id_fca1);
+}
+
+static const eng_rom_t chips[] = {
+    { "5gp3verc.2", 0x200000, NULL, NULL, 0xE2D43468 }, { "5gp3verc.1", 0x200000, NULL, NULL, 0xF6EFC94A },
+    { "5gp3verc.3", 0x80000, NULL, NULL, 0xB323ABDF },
+    { "asc3_io-c1.ic14", 0x20000, NULL, "asc3_io-c.ic14", 0xB6627A0E, 0x2F272A7B, gp_io_fca1 },
+    { "5gp1mtah.2j", 0x800000, NULL, NULL, 0x246E4B7A }, { "5gp1mtal.2h", 0x800000, NULL, NULL, 0x1BB00C7B },
+    { "5gp1mtbh.2m", 0x800000, NULL, NULL, 0x352360E8 }, { "5gp1mtbl.2f", 0x800000, NULL, NULL, 0x66640606 },
+    { "5gp1cgll.4m", 0x800000, NULL, NULL, 0x0CC5BF35 }, { "5gp1cglm.4k", 0x800000, NULL, NULL, 0x31557D48 },
+    { "5gp1cgum.4j", 0x800000, NULL, NULL, 0x0265B701 }, { "5gp1cguu.4f", 0x800000, NULL, NULL, 0xC411163B },
+    { "5gp1ccrl.7f", 0x400000, NULL, NULL, 0xE7C77E1F }, { "5gp1ccrh.7e", 0x200000, NULL, NULL, 0xB2EBA764 },
+    { "5gp1pt0h.7a", 0x400000, NULL, NULL, 0x5746A8CD }, { "5gp1pt0l.7c", 0x400000, NULL, NULL, 0xA0ECE0A1 },
+    { "5gp1pt1h.5a", 0x400000, NULL, NULL, 0xB1FEB5DF }, { "5gp1pt1l.5c", 0x400000, NULL, NULL, 0x80B25AD2 },
+    { "5gp1pt2h.4a", 0x400000, NULL, NULL, 0x9A693771 }, { "5gp1pt2l.4c", 0x400000, NULL, NULL, 0x9289DBEB },
+    { "5gp1pt3h.3a", 0x400000, NULL, NULL, 0x26EAA400 }, { "5gp1pt3l.3c", 0x400000, NULL, NULL, 0x480B120D },
+    { "5gp1wavel.2c", 0x800000, NULL, NULL, 0xAA634CC2 }, { "5gp1waveh.2a", 0x800000, NULL, NULL, 0x1E3523E8 },
+};
+/* 500gp.zip, then the device zip current MAME splits the I/O ROM into */
+static const char *const zips[] = { "500gp.zip", "namco_fca10.zip" };
+
+int s23_rom_read(const char *dir, const char *name, uint8_t *dst, size_t n);   /* ../s23/src/s23_rom.c */
+
+/* the boot ROM (4 MB at 0x1FC00000): 5gp3verc.2 and .1 byte-interleaved, .2 first (MAME ROM_LOAD16_BYTE): the NMON monitor ("NMON 1.0.8-sys23
+ * for SYSTEM23 P1") and, 0x20000 on, the game's ELF (tools/make_prog.py prints the layout) */
+static int rom_boot(const char *dir, uint8_t *boot)
+{
+    uint8_t *a = malloc(0x200000), *b = malloc(0x200000);
+    const int ok = a && b && s23_rom_read(dir, "5gp3verc.1", a, 0x200000) && s23_rom_read(dir, "5gp3verc.2", b, 0x200000);
+    if (ok) for (size_t k = 0; k < 0x200000; k++) { boot[2 * k] = b[k]; boot[2 * k + 1] = a[k]; }
+    free(a); free(b);
+    return ok;
+}
+/* the sub-CPU's (H8/3002) program: 5gp3verc.3, word-swapped (MAME ROM_LOAD16_WORD_SWAP) */
+static int rom_sub(const char *dir, uint8_t *dst, size_t n)
+{
+    if (n < 0x80000 || !s23_rom_read(dir, "5gp3verc.3", dst, 0x80000)) return 0;
+    for (size_t k = 0; k + 1 < 0x80000; k += 2) { const uint8_t t = dst[k]; dst[k] = dst[k + 1]; dst[k + 1] = t; }
+    return 1;
+}
+/* the I/O board's (H8/3334) program: the first n bytes of asc3_io-c1.ic14 (128 KB; only the first 8 KB hold code) */
+static int rom_io(const char *dir, uint8_t *dst, size_t n)
+{
+    uint8_t *all = malloc(0x20000);
+    const int ok = all && n <= 0x20000 && s23_rom_read(dir, "asc3_io-c1.ic14", all, 0x20000);
+    if (ok) gp_io_fca1(all, 0x20000);              /* an ASCA-3 dump renamed by hand: the FCA-1 name */
+    if (ok) memcpy(dst, all, n);
+    free(all);
+    return ok;
+}
+
+/* THE CONTROLS (MAME INPUT_PORTS_START(500gp)): the THROTTLE (JVS analog input 1 = the board's A/D channel 0), the BRAKE (input 2, channel 1),
+ * the BANK -- leaning the bike -- (input 3, channel 2); 0x0000-0xFFFF, the A/D takes the top 10 bits. Buttons on JVS_PLAYER1: START (bit 1),
+ * Select Up / Down (bits 5, 4), View (bit 9), Tank (bit 12) and the cabinet type (bit 8: 1 = Standard, 0 = Deluxe). */
+#include <SDL2/SDL.h>
+#include "ss22_input.h"
+extern uint16_t s23_inputs;
+extern uint32_t rr_frame;
+#define GP_IN_COIN      0x0001
+#define GP_IN_THROTTLE  0x0002
+#define GP_IN_SERVICE   0x0004
+#define GP_IN_TEST      0x0008
+#define GP_IN_START     0x0010
+#define GP_IN_BRAKE     0x0020
+#define GP_IN_VIEW      0x0040
+#define GP_IN_SEL_UP    0x0080
+#define GP_IN_SEL_DOWN  0x0100
+#define GP_IN_TANK      0x0200
+#define GP_IN_LEFT      0x0400
+#define GP_IN_RIGHT     0x0800
+
+/* MAME namco_asca_1_device::in_r with 500 GP's JVS_PLAYER1 */
+static uint8_t gp_asca_in(int n, int test_on)
+{
+    const uint16_t in = s23_inputs;
+    const int deluxe = 0;                          /* bit 8: Standard cabinet */
+    switch (n) {
+    case 0: return (uint8_t)~((!!(in & GP_IN_START)) << 3 | (!!(in & GP_IN_SEL_DOWN)) << 2 | (!!(in & GP_IN_SEL_UP)) << 1 | test_on);
+    case 1: return (uint8_t)~((!deluxe) << 1 | (!!(in & GP_IN_VIEW)) << 0);
+    case 2: return (uint8_t)~((!!(in & GP_IN_COIN)) << 3 | (!!(in & GP_IN_TANK)) << 0);
+    default: return (uint8_t)~0x03;                 /* both coin counters connected */
+    }
+}
+
+/* the analog controls: keys move them at MAME's PORT_KEYDELTA pace (2560 a frame) and they spring back; a pad's left stick banks, its right
+ * trigger throttles, its left trigger brakes */
+static SDL_GameController *pad;
+static int pad_x, pad_rt, pad_lt;
+static uint16_t ctl_throttle = 0x0100, ctl_brake = 0x0100, ctl_bank = 0x8000;
+static int gp_pad_axis(SDL_GameControllerAxis ax)
+{
+    if (!pad || !SDL_GameControllerGetAttached(pad)) {
+        pad = NULL;
+        int s23_pad_choice(void); const int only = s23_pad_choice();
+        if (only == -3) return 0;
+        for (int j = 0, gi = -1; j < SDL_NumJoysticks(); j++) if (SDL_IsGameController(j) && ++gi == (only >= 0 ? only : 0)) { pad = SDL_GameControllerOpen(j); break; }
+        if (!pad) return 0;
+    }
+    const int v = SDL_GameControllerGetAxis(pad, ax);
+    if (ax == SDL_CONTROLLER_AXIS_TRIGGERRIGHT || ax == SDL_CONTROLLER_AXIS_TRIGGERLEFT) return v > 2000 ? v : 0;
+    const int dz = 2500;
+    if (v > -dz && v < dz) return 0;
+    return v > 0 ? (int)((long)(v - dz) * 32767 / (32767 - dz)) : -(int)((long)(-v - dz) * 32767 / (32768 - dz));
+}
+extern uint16_t s23_analog_in[8];
+static int toward(int v, int target, int step) { return v < target ? (target - v < step ? target : v + step) : (v - target < step ? target : v - step); }
+static void gp_controls_frame(void)
+{
+    static int scripted = -1; if (scripted < 0) scripted = getenv("S23_ANALOG") != NULL;
+    if (scripted) return;
+    const uint16_t in = s23_inputs;
+    const int step = 2560;
+    int t = (in & GP_IN_THROTTLE) ? 0xFFFF : 0x0100, b = (in & GP_IN_BRAKE) ? 0xFFFF : 0x0100;
+    if (pad_rt) t = 0x0100 + (int)((long)pad_rt * (0xFFFF - 0x0100) / 32767);
+    if (pad_lt) b = 0x0100 + (int)((long)pad_lt * (0xFFFF - 0x0100) / 32767);
+    const int l = (in & GP_IN_LEFT) != 0, r = (in & GP_IN_RIGHT) != 0;
+    int k = l != r ? (l ? 0x0100 : 0xFFFF) : 0x8000;
+    if (pad_x && l == r) { ctl_bank = (uint16_t)(0x8000 + (long)pad_x * 0x7EFF / 32767); }
+    else ctl_bank = (uint16_t)toward(ctl_bank, k, step);
+    ctl_throttle = (uint16_t)(pad_rt ? t : toward(ctl_throttle, t, step));
+    ctl_brake = (uint16_t)(pad_lt ? b : toward(ctl_brake, b, step));
+    s23_analog_in[0] = ctl_throttle; s23_analog_in[1] = ctl_brake; s23_analog_in[2] = ctl_bank;
+}
+static uint16_t gp_analog(int ch)
+{
+    static uint32_t last = ~0u;
+    if (rr_frame != last) { last = rr_frame; gp_controls_frame(); }   /* once a frame, so a replay repeats it */
+    const uint16_t v = (ch & 7) <= 2 ? s23_analog_in[ch & 7] : 0x8000;
+    return (uint16_t)((v & 0xFFC0) >> 6);
+}
+extern uint16_t (*s23_asca_analog)(int ch);
+__attribute__((constructor)) static void gp_controls_init(void)
+{
+    s23_asca_analog = gp_analog;
+    s23_analog_in[0] = 0x0100; s23_analog_in[1] = 0x0100; s23_analog_in[2] = 0x8000;
+}
+
+static const ss22_action gp_actions[] = {
+    { "Insert coin",  "coin",     SDL_SCANCODE_5,        SDL_SCANCODE_6,       GP_IN_COIN,     0, SS22_PAD(SDL_CONTROLLER_BUTTON_BACK) },
+    { "Start",        "start",    SDL_SCANCODE_1,        SDL_SCANCODE_RETURN,  GP_IN_START,    0, SS22_PAD(SDL_CONTROLLER_BUTTON_START) },
+    { "Throttle",     "gas",      SDL_SCANCODE_UP,       SDL_SCANCODE_X,       GP_IN_THROTTLE, 0, SS22_PAD(SDL_CONTROLLER_BUTTON_A) },
+    { "Brake",        "brake",    SDL_SCANCODE_DOWN,     SDL_SCANCODE_Z,       GP_IN_BRAKE,    0, SS22_PAD(SDL_CONTROLLER_BUTTON_B) },
+    { "Bank left",    "left",     SDL_SCANCODE_LEFT,     SDL_SCANCODE_A,       GP_IN_LEFT,     0, SS22_PAD(SDL_CONTROLLER_BUTTON_DPAD_LEFT) },
+    { "Bank right",   "right",    SDL_SCANCODE_RIGHT,    SDL_SCANCODE_D,       GP_IN_RIGHT,    0, SS22_PAD(SDL_CONTROLLER_BUTTON_DPAD_RIGHT) },
+    { "View",         "view",     SDL_SCANCODE_V,        SDL_SCANCODE_C,       GP_IN_VIEW,     0, SS22_PAD(SDL_CONTROLLER_BUTTON_Y) },
+    { "Tank",         "tank",     SDL_SCANCODE_T,        SDL_SCANCODE_UNKNOWN, GP_IN_TANK,     0, SS22_PAD(SDL_CONTROLLER_BUTTON_X) },
+    { "Select up",    "sel_up",   SDL_SCANCODE_PAGEUP,   SDL_SCANCODE_W,       GP_IN_SEL_UP,   0, SS22_PAD(SDL_CONTROLLER_BUTTON_DPAD_UP) },
+    { "Select down",  "sel_down", SDL_SCANCODE_PAGEDOWN, SDL_SCANCODE_S,       GP_IN_SEL_DOWN, 0, SS22_PAD(SDL_CONTROLLER_BUTTON_DPAD_DOWN) },
+    { "Service",      "service",  SDL_SCANCODE_9,        SDL_SCANCODE_UNKNOWN, GP_IN_SERVICE,  0, 0 },
+    { "Test",         "test",     SDL_SCANCODE_F2,       SDL_SCANCODE_UNKNOWN, GP_IN_TEST,     0, 0 },
+};
+static void gp_send_inputs(uint16_t pressed, unsigned wheel, unsigned p1, unsigned p2)
+{
+    (void)wheel; (void)p1; (void)p2;
+    static int scripted = -1;
+    if (scripted < 0) scripted = getenv("S23_PRESS") != NULL || getenv("S23_REPLAY") != NULL;
+    pad_x = gp_pad_axis(SDL_CONTROLLER_AXIS_LEFTX);
+    pad_rt = gp_pad_axis(SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
+    pad_lt = gp_pad_axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT);
+    if (!scripted) s23_inputs = pressed;
+}
+static const ss22_input_game gp_input = {
+    .actions = gp_actions, .n = (int)(sizeof gp_actions / sizeof *gp_actions),
+    .wheel_min = 0x001, .wheel_max = 0x3FF, .wheel_key_span = 0x1FF, .wheel_step = 12,
+    .notes = { "Enter, then press the new key (Esc cancels)",
+               "Left / Right = bank, Up = throttle, Down = brake, V = view, 1 = START, 5 = coin",
+               "Pads: left stick = bank, right trigger (or A) = throttle, left trigger (or B) = brake, Y = view, Start = START" },
+    .send = gp_send_inputs, .test_bit = GP_IN_TEST, .service_bit = GP_IN_SERVICE,
+    .light_gun = false,
+};
+
+const s23_game_t s23_game = {
+    .title = "500 GP", .tag = "500gp", .window_title = "500 GP", .mame_set = "500gp",
+    .zip_help = "MAME's 500gp.zip (500 GP, US, 5GP3 Ver. C), plus namco_fca10.zip if your MAME set has one (current sets keep the I/O board ROM there)",
+    .zips = zips, .nzips = (int)(sizeof zips / sizeof zips[0]), .chips = chips, .nchips = (int)(sizeof chips / sizeof chips[0]),
+    .super23 = 1, .io_asca3 = 1, .asca_in = gp_asca_in, .input = &gp_input,
+    .cz_fog = 1,                                  /* the C404 fog (the attract film's blue haze over the road) */
+    .clock = 169344000u,                          /* BUSCLOCK * 5 (MAME ss23) */
+    .px_num = 200, .px_den = 1323,                /* 25.6 MHz / 169.344 MHz */
+    .sub_div = 10,                                /* 16.9344 MHz */
+    .io_num = 64, .io_den = 735,                  /* 14.7456 MHz */
+    .c352_div = 1920,                             /* 88200 Hz */
+    .ip = { [S23_SRC_VBLANK] = S23_IP(0), [S23_SRC_C361] = S23_IP(1), [S23_SRC_SUB] = S23_IP(1), [S23_SRC_C435] = S23_IP(2),
+            [S23_SRC_C422] = S23_IP(3), [S23_SRC_TIMER] = S23_IP(5) },
+    .boot_size = 0x400000, .rom_boot = rom_boot, .rom_sub = rom_sub, .rom_io = rom_io, .io_rom_size = 0x4000, .c417_status = 0x008E,
+    .data_rom = { { "5gp1mtah.2j", "5gp1mtal.2h" }, { "5gp1mtbh.2m", "5gp1mtbl.2f" } },
+    .npt = 4, .pt_rom = { { "5gp1pt0h.7a", "5gp1pt0l.7c" }, { "5gp1pt1h.5a", "5gp1pt1l.5c" }, { "5gp1pt2h.4a", "5gp1pt2l.4c" }, { "5gp1pt3h.3a", "5gp1pt3l.3c" } },
+    .ccrl = "5gp1ccrl.7f", .ccrh = "5gp1ccrh.7e", .cg = { "5gp1cgll.4m", "5gp1cglm.4k", "5gp1cgum.4j", "5gp1cguu.4f" },
+    .wave = { "5gp1wavel.2c", "5gp1waveh.2a" },
+};

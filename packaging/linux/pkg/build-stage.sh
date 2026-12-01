@@ -45,7 +45,11 @@ while IFS='|' read -r keys folder target bin app icon data title zips extra styl
     fi
     # the System 23 games' CPU images (boot / prog / sub / io / exio .bin), made from extracted/ by their build.sh: made again here, so a
     # tree whose build.sh step ran elsewhere builds too (cheap, and the same bytes)
-    if grep -q "tools/make_prog.py extracted" "$G/build.sh" 2>/dev/null; then
+    if grep -q "tools/make_prog.py extracted/roms extracted" "$G/build.sh" 2>/dev/null; then     # (the Ghidra ports: chips in extracted/roms/, images in extracted/;
+        # the game's own first run unpacks the chips into extracted/ itself)
+        ( cd "$G" && { python3 tools/make_prog.py extracted/roms extracted || python3 tools/make_prog.py extracted extracted; } >/dev/null ) \
+            || { echo "*** $title: tools/make_prog.py failed"; failed="$failed $folder"; continue; }
+    elif grep -q "tools/make_prog.py extracted" "$G/build.sh" 2>/dev/null; then
         ( cd "$G" && python3 tools/make_prog.py extracted >/dev/null ) || { echo "*** $title: tools/make_prog.py failed"; failed="$failed $folder"; continue; }
     fi
     j=$JOBS; case "$HEAVY" in *" $folder "*) j=$HEAVY_JOBS ;; esac

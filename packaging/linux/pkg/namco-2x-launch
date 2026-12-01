@@ -3,7 +3,7 @@
 #   namco-2x-launch GAME [1-9] [--fullscreen] [--set KEY=VALUE ...]
 #   namco-2x-launch                      the list of games
 # GAME is one of the names in games.list (beside this script): prop, rave, tokyo, dirt, am, tc, ace, vl, rr1, r2, cc, cyc, ac, al, a2, af,
-# aj, cs, rapid, ff, gunmen, panic, dh, tc2, csz, ak, mx -- or the game's folder name (panicprk, motoxgo ...).
+# aj, cs, rapid, ff, gunmen, panic, dh, tc2, csz, ak, mx, gp -- or the game's folder name (panicprk, motoxgo ...).
 #   a number                             the window's size (Prop Cycle: 0-3 = straight to that level)
 #   --fullscreen                         start fullscreen
 #   --set KEY=VALUE                      any line of the game's settings file, for this run only (repeat as needed), e.g. --set widescreen=1
