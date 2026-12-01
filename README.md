@@ -1,5 +1,5 @@
 
-# [Namco 2x version 0.11.0f](https://github.com/PantaRei1983/namco2x-decompile-custom/releases/tag/v0.11.0f): Arcade Custom Decompiled Version with various game fixes made by [LuKa-86](https://github.com/LuKa-86) and me, plus Ridge Racer, Panic Park and Downhill Bikers full decompiled and advanced texture filtering (bilinear/sharp bilinear/trilinear or sharp trilinear+anisotropic 2x-4x-8x-16x) made by myself with AI Claude Opus 5.5 Support.
+# [Namco 2x version 0.11.0f2](https://github.com/PantaRei1983/namco2x-decompile-custom/releases/tag/v0.11.0f2): Arcade Custom Decompiled Version with various game fixes made by [LuKa-86](https://github.com/LuKa-86) and me, plus Ridge Racer, Panic Park and Downhill Bikers full decompiled and advanced texture filtering (bilinear/sharp bilinear/trilinear or sharp trilinear+anisotropic 2x-4x-8x-16x) made by myself with AI Claude Opus 5.5 Support.
 
 **A fork of [namco22-decompile](https://github.com/spacestate1/namco22-decompile) by
 [spacestate1](https://github.com/spacestate1).**
