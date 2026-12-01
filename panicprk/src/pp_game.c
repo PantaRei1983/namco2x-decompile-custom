@@ -138,12 +138,12 @@ __attribute__((constructor)) static void pp_controls_init(void) { s23_asca_analo
 
 static const ss22_action pp_actions[] = {
     { "Insert coin",      "coin",     SDL_SCANCODE_5,        SDL_SCANCODE_6,       PP_IN_COIN,     0, SS22_PAD(SDL_CONTROLLER_BUTTON_BACK) },
-    { "P1 Start",         "start1",   SDL_SCANCODE_1,        SDL_SCANCODE_RETURN,  PP_IN_START1,   0, SS22_PAD(SDL_CONTROLLER_BUTTON_START) | SS22_PAD(SDL_CONTROLLER_BUTTON_A) },
-    { "P1 Stick left",    "p1_left",  SDL_SCANCODE_LEFT,     SDL_SCANCODE_UNKNOWN, PP_IN_P1_LEFT,  0, SS22_PAD(SDL_CONTROLLER_BUTTON_DPAD_LEFT) },
-    { "P1 Stick right",   "p1_right", SDL_SCANCODE_RIGHT,    SDL_SCANCODE_UNKNOWN, PP_IN_P1_RIGHT, 0, SS22_PAD(SDL_CONTROLLER_BUTTON_DPAD_RIGHT) },
-    { "P2 Start",         "start2",   SDL_SCANCODE_2,        SDL_SCANCODE_UNKNOWN, PP_IN_START2,   0, SS22_PAD(SDL_CONTROLLER_BUTTON_B) },
-    { "P2 Stick left",    "p2_left",  SDL_SCANCODE_A,        SDL_SCANCODE_UNKNOWN, PP_IN_P2_LEFT,  0, SS22_PAD(SDL_CONTROLLER_BUTTON_X) },
-    { "P2 Stick right",   "p2_right", SDL_SCANCODE_D,        SDL_SCANCODE_UNKNOWN, PP_IN_P2_RIGHT, 0, SS22_PAD(SDL_CONTROLLER_BUTTON_Y) },
+    { "P1 Start",         "start1",   SDL_SCANCODE_1,        SDL_SCANCODE_RETURN,  PP_IN_START1,   0, SS22_PAD(SDL_CONTROLLER_BUTTON_START) | SS22_PAD(SDL_CONTROLLER_BUTTON_A), 0, 1 },
+    { "P1 Stick left",    "p1_left",  SDL_SCANCODE_LEFT,     SDL_SCANCODE_UNKNOWN, PP_IN_P1_LEFT,  0, SS22_PAD(SDL_CONTROLLER_BUTTON_DPAD_LEFT), 0, 1 },
+    { "P1 Stick right",   "p1_right", SDL_SCANCODE_RIGHT,    SDL_SCANCODE_UNKNOWN, PP_IN_P1_RIGHT, 0, SS22_PAD(SDL_CONTROLLER_BUTTON_DPAD_RIGHT), 0, 1 },
+    { "P2 Start",         "start2",   SDL_SCANCODE_2,        SDL_SCANCODE_UNKNOWN, PP_IN_START2,   0, SS22_PAD(SDL_CONTROLLER_BUTTON_START) | SS22_PAD(SDL_CONTROLLER_BUTTON_A), 0, 2},
+    { "P2 Stick left",    "p2_left",  SDL_SCANCODE_A,        SDL_SCANCODE_UNKNOWN, PP_IN_P2_LEFT,  0, SS22_PAD(SDL_CONTROLLER_BUTTON_DPAD_LEFT), 0, 2 },
+    { "P2 Stick right",   "p2_right", SDL_SCANCODE_D,        SDL_SCANCODE_UNKNOWN, PP_IN_P2_RIGHT, 0, SS22_PAD(SDL_CONTROLLER_BUTTON_DPAD_RIGHT), 0, 2 },
     { "Service",          "service",  SDL_SCANCODE_9,        SDL_SCANCODE_UNKNOWN, PP_IN_SERVICE,  0, 0 },
     { "Test",             "test",     SDL_SCANCODE_F2,       SDL_SCANCODE_UNKNOWN, PP_IN_TEST,     0, 0 },
     { "Operator up",      "op_up",    SDL_SCANCODE_PAGEUP,   SDL_SCANCODE_UP,      PP_IN_OP_UP,    0, 0 },
@@ -158,7 +158,6 @@ static void pp_send_inputs(uint16_t pressed, unsigned wheel, unsigned p1, unsign
     pad_x[0] = pp_pad_axis(0, SDL_CONTROLLER_AXIS_LEFTX);
     /* player 2: a second pad's left stick, or the first pad's right stick */
     pad_x[1] = pads[1] || pp_pad_axis(1, SDL_CONTROLLER_AXIS_LEFTX) ? pp_pad_axis(1, SDL_CONTROLLER_AXIS_LEFTX) : pp_pad_axis(0, SDL_CONTROLLER_AXIS_RIGHTX);
-    if (pads[1] && SDL_GameControllerGetButton(pads[1], SDL_CONTROLLER_BUTTON_A)) pressed |= PP_IN_START2;
     if (!scripted) s23_inputs = pressed;
 }
 static const ss22_input_game pp_input = {

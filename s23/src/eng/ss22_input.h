@@ -23,6 +23,7 @@ typedef struct {
     int          axis;                       /* SS22_AX_*: a key that drives the wheel or a pedal */
     uint32_t     pad;                        /* SS22_PAD(...) buttons that press it */
     uint8_t      mouse;                      /* SDL_BUTTON_LMASK/RMASK/MMASK... that press it (light-gun games; 0 = none) */
+	uint8_t		 pad_slot;					 /* 0 = every pad, 1 = only first pad, 2 = only second pad */
 } ss22_action;
 
 typedef struct {

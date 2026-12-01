@@ -924,6 +924,7 @@ void ss22_input_update(void)
         for (int a = 0; a < game->n; a++) {
             const ss22_action *ac = &game->actions[a];
             if (!ac->axis || !ac->pad) continue;
+			if (ac->pad_slot && ac->pad_slot - 1 != i) continue;   /* axis of another pad */
             for (int b = 0; b < SDL_CONTROLLER_BUTTON_MAX; b++)
                 if ((ac->pad >> b & 1u) && SDL_GameControllerGetButton(c, (SDL_GameControllerButton)b)) {
                     if (ac->axis == SS22_AX_WHEEL_LEFT) left = 1; else if (ac->axis == SS22_AX_WHEEL_RIGHT) right = 1;
@@ -978,6 +979,7 @@ void ss22_input_update(void)
         for (int a = 0; a < game->n; a++) {
             const ss22_action *ac = &game->actions[a];
             if (!ac->bit || !ac->pad || ac->bit == game->test_bit) continue;
+			if (ac->pad_slot && ac->pad_slot - 1 != i) continue;   /* key of another pad */
             for (int b = 0; b < SDL_CONTROLLER_BUTTON_MAX; b++)
                 if ((ac->pad >> b & 1u) && SDL_GameControllerGetButton(c, (SDL_GameControllerButton)b)) { p |= ac->bit; break; }
         }
