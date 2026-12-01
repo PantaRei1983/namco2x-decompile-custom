@@ -39,6 +39,10 @@ while IFS='|' read -r keys folder target bin app icon data title zips extra styl
         echo "*** $title: $folder/extracted/ is empty -- build it once with its build.sh and the ROM zips ($zips) first"
         skipped="$skipped $folder"; continue
     fi
+    if [ "$folder" != . ] && ! ls "$G"/gen/*lifted*.c >/dev/null 2>&1; then     # a Ghidra port never translated in this tree
+        echo "*** $title: $folder/gen/ has no translated program (*lifted*.c) -- build it once with its build.sh (Ghidra, see its README) first"
+        skipped="$skipped $folder"; continue
+    fi
     j=$JOBS; case "$HEAVY" in *" $folder "*) j=$HEAVY_JOBS ;; esac
     if ! { cmake -S "$G" -B "$B" "${GEN[@]}" -DCMAKE_C_COMPILER=gcc -DCMAKE_BUILD_TYPE=RelWithDebInfo -DPORTABLE=ON >"$B.log" 2>&1 \
            && cmake --build "$B" --target "$target" -j"$j" >>"$B.log" 2>&1; } || [ ! -x "$B/$target" ]; then
@@ -87,7 +91,7 @@ names=$(cut -d'|' -f8 "$STAGED" | paste -sd, - | sed 's/,/, /g')
 
 echo
 echo "staged $(wc -l < "$STAGED") games into $STAGE"
-[ -n "$skipped" ] && echo "SKIPPED (not built before, no extracted/):$skipped"
+[ -n "$skipped" ] && echo "SKIPPED (never built in this tree: no extracted/ or no gen/):$skipped"
 [ -n "$failed" ] && echo "FAILED (see FOLDER/build-linux.log):$failed"
 [ -s "$STAGED" ] || exit 1
 exit 0

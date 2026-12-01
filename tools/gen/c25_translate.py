@@ -80,7 +80,13 @@ elif a.game == 'tc':
     # Time Crisis (Super System 22): the assembled 68K program (timecris/tools/setup_roms.py: four 1 MB chips ROM_LOAD32_BYTE). The upload routine
     # (0xBBA3C..) copies the master program's block at 0xABA8C to polygon RAM 0xC00C00 before it writes 0xFF to syscon 0x1C; a second block at
     # 0xBB616 follows the handshake (the slave's, as in Rave Racer / Ace Driver). --main-rom timecris_main.bin
-    rom = open(a.main_rom, 'rb').read() if a.main_rom else open(os.path.join(os.path.dirname(os.path.abspath(a.roms)), 'timecris_main.bin'), 'rb').read()
+    mr = a.main_rom or os.path.join(os.path.dirname(os.path.abspath(a.roms)), 'timecris_main.bin')
+    if os.path.exists(mr):
+        rom = open(mr, 'rb').read()
+    else:   # no timecris_main.bin (a tree set up before it existed): the same image from the chips, ts2verb.4 -> byte 0 ... .1 -> byte 3
+        chips = [open(os.path.join(a.roms, f'ts2verb.{k}'), 'rb').read() for k in (4, 3, 2, 1)]
+        rom = bytearray(4 * len(chips[0]))
+        for k in range(4): rom[k::4] = chips[k]
     main_block = 0xABA8C
 elif a.game == 'am':
     # Armadillo Racing (Super System 22): am2vera.rom1..4, ROM_LOAD32_BYTE (rom4 = byte 0 ... rom1 = byte 3). The master program's count word is at
@@ -104,9 +110,16 @@ else:
     # (FUN_000318BE), the test-mode programs' at FUN_00006DA2's call sites
     if a.main_rom and os.path.exists(a.main_rom):
         rom = open(a.main_rom, 'rb').read()
-    else:   # from the chips, as the game loads them (src/rr_mem.c rr_load_program)
-        lanes = [open(os.path.join(a.roms, n), 'rb').read() for n in
-                 ('rv2_prguub.6d', 'rv2_prgumb.8d', 'rv2_prglmb.2d', 'rv2_prgllb.4d')]
+    else:   # from the chips, as the game loads them (src/rr_mem.c rr_load_program): THIS board's prguu / prgum / prglm / prgll, whatever the
+            # set calls them (Rave Racer rv2_prguub.6d, Ace Driver ad2_prguu.6d, Cyber Commando cy1prguu.6d, Ridge Racer 2 rrs2_prguu.6d ...)
+        import glob
+        def lane(tag):
+            hits = sorted(glob.glob(os.path.join(a.roms, f'*{tag}*')))
+            if len(hits) != 1:
+                sys.exit(f'c25_translate: no {a.main_rom or "<game>_main.bin"} and {len(hits)} "*{tag}*" chips in {a.roms}: '
+                         f'run the game\'s tools/setup_roms.py (build.sh) once')
+            return open(hits[0], 'rb').read()
+        lanes = [lane(t) for t in ('prguu', 'prgum', 'prglm', 'prgll')]
         rom = bytearray(4 * len(lanes[0]))
         for k in range(4): rom[k::4] = lanes[k]
     main_block = 0x31A68
