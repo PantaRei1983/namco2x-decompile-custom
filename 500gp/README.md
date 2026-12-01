@@ -16,13 +16,13 @@ which is used first.
 
 | | keyboard | pad |
 |---|---|---|
-| throttle | Up (or X) | right trigger |
-| brake | Down (or Z) | left trigger |
-| bank (lean) | Left / Right (or A / D) | left stick |
+| throttle | Up (or X) | right trigger (or A) |
+| brake | Down (or Z) | left trigger (or B) |
+| bank (lean) | Left / Right (or A / D) | left stick (or d-pad) |
 | start / coin | 1 / 5 | Start / Back |
-| view change | V | |
-| tank (fuel) | T | |
-| select up / down | PgUp / PgDn | |
+| view change | V (or C) | Y |
+| tank (fuel) | T | X |
+| select up / down | PgUp / PgDn (or W / S) | d-pad up / down |
 | service / test | 9 / F2 | |
 
 The controls are analog, like the cabinet's: throttle grip, brake lever and bank sensor.
