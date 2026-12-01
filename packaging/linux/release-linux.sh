@@ -73,7 +73,15 @@ if step appimage; then
         curl -fL -o "$TOOL" https://github.com/AppImage/appimagetool/releases/download/1.9.0/appimagetool-x86_64.AppImage
         chmod 755 "$TOOL"
     fi
-    sh "$HERE/appimage/build-appimage.sh" "$STAGE" "$OUT" "$TOOL"
+    # the AppImage runtime (the small program at the head of every AppImage): fetched here, because appimagetool's own download fails on
+    # some networks ("server returned status code 618")
+    RUNTIME=${APPIMAGE_RUNTIME:-$HOME/.cache/namco-2x/runtime-x86_64}
+    if [ ! -s "$RUNTIME" ]; then
+        mkdir -p "$(dirname "$RUNTIME")"
+        echo "downloading the AppImage runtime"
+        curl -fL -o "$RUNTIME.part" https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64 && mv "$RUNTIME.part" "$RUNTIME"
+    fi
+    APPIMAGE_RUNTIME="$RUNTIME" sh "$HERE/appimage/build-appimage.sh" "$STAGE" "$OUT" "$TOOL"
 fi
 log "checksums"
 ( cd "$OUT" && rm -f SHA256SUMS && sha256sum -- *.AppImage *.deb 2>/dev/null > SHA256SUMS || true; cat SHA256SUMS )

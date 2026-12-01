@@ -41,7 +41,7 @@ RUN
     chmod 755 "$AD/AppRun"
     # the .desktop's Exec is the AppImage itself
     sed -i "s|^Exec=.*|Exec=AppRun|" "$AD/$icon.desktop"
-    ARCH=x86_64 "$TOOL" --appimage-extract-and-run --no-appstream "$AD" "$OUT/$app-x86_64.AppImage" >"$TMP/$app.log" 2>&1 \
+    ARCH=x86_64 "$TOOL" --appimage-extract-and-run --no-appstream ${APPIMAGE_RUNTIME:+--runtime-file "$APPIMAGE_RUNTIME"} "$AD" "$OUT/$app-x86_64.AppImage" >"$TMP/$app.log" 2>&1 \
         || { cat "$TMP/$app.log"; exit 1; }
     echo "$OUT/$app-x86_64.AppImage"
 done < "$STAGE/.games"
