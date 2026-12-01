@@ -290,3 +290,8 @@ __pycache__/
 /downhill/*.ppm
 /downhill/*.out
 /downhill/*.log
+
+# The Linux packages (packaging/linux/release-linux.sh)
+/release/
+build-linux/
+build-linux.log
