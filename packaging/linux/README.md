@@ -33,7 +33,7 @@ Once, in the Ubuntu terminal:
 
 ```
 sudo apt update
-sudo apt install build-essential cmake ninja-build pkg-config python3 python3-numpy libsdl2-dev libgl-dev zlib1g-dev rsync file curl
+sudo apt install build-essential cmake ninja-build pkg-config python3 python3-numpy libsdl2-dev libgl-dev zlib1g-dev rsync file curl desktop-file-utils
 ```
 
 ## Building

@@ -13,7 +13,7 @@
 #
 # Run it in UBUNTU 22.04 -- on Windows: WSL, "wsl --install -d Ubuntu-22.04". Its glibc 2.35 is what makes the packages run on the
 # Steam Deck and every newer distribution; a newer build system would make files the Deck cannot start. Once, in Ubuntu:
-#   sudo apt install build-essential cmake ninja-build pkg-config python3 python3-numpy libsdl2-dev libgl-dev zlib1g-dev rsync file curl
+#   sudo apt install build-essential cmake ninja-build pkg-config python3 python3-numpy libsdl2-dev libgl-dev zlib1g-dev rsync file curl desktop-file-utils
 # Environment: JOBS (default 2), HEAVY_JOBS (default 1), CLEAN (default 1: each game's build-linux/ deleted once packaged) -- see
 # pkg/build-stage.sh; OUT (default release/linux-VERSION in the tree); STEPS (default "stage deb appimage").
 # Output: OUT/*-x86_64.AppImage, OUT/namco-2x-systems_VERSION_amd64.deb, OUT/SHA256SUMS. Then, for example:
@@ -65,6 +65,7 @@ if step deb; then
 fi
 if step appimage; then
     log "AppImages"
+    command -v desktop-file-validate >/dev/null 2>&1 || { echo "desktop-file-validate is missing (appimagetool needs it): sudo apt install desktop-file-utils"; exit 1; }
     TOOL=${APPIMAGETOOL:-$HOME/.cache/namco-2x/appimagetool-x86_64.AppImage}
     if [ ! -x "$TOOL" ]; then
         mkdir -p "$(dirname "$TOOL")"
