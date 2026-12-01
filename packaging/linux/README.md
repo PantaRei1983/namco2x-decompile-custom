@@ -54,6 +54,10 @@ or only some games (the names of `games.list`):
 packaging/linux/release-linux.sh 0.11.0f2 /mnt/d/namco2x-decompile-custom panic mx tc2
 ```
 
+**One game per run works too**: the games staged by earlier runs are kept (in `release/stage-linux/`), so running the script
+again with the next game adds it, and the `.deb`, the AppImages and `SHA256SUMS` are always made from everything built so far
+(`FRESH=1` starts over; a run with no game named rebuilds them all from scratch). A game named again replaces its earlier build.
+
 The games are built one at a time, each in its own `build-linux/` folder, which is deleted once its binary is packaged
 (`CLEAN=0` keeps them). `JOBS=n` sets the parallel compiles of the System 23 and engine games (default 2), `HEAVY_JOBS=n` those of the
 System 21 / 22 games whose single translated file needs up to 4.5 GB (default 1). A game that fails is reported at the end

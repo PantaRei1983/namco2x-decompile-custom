@@ -9,7 +9,9 @@
 #   JOBS=n         parallel compiles for the System 23 / engine games (default 2: each translated part needs ~1 GB of gcc)
 #   HEAVY_JOBS=n   for the System 21 / 22 games whose single translated file needs 2.5-4.5 GB of gcc (default 1)
 #   CLEAN=1        delete each game's build-linux/ once its binary is staged (default 1: ~0.2-1.1 GB each; CLEAN=0 keeps them)
-# A game that fails to build is reported at the end and left out; the others are staged.
+#   FRESH=1        start from an empty STAGE also when GAMEs are named
+# A game that fails to build is reported at the end and left out; the others are staged. With GAMEs named, the games staged before stay
+# (one game at a time, run after run, adds up to the whole set: the .deb and the AppImages are made from everything staged so far).
 set -u
 SRC=$(cd "$1" && pwd) || exit 1
 STAGE=$2; shift 2
@@ -20,9 +22,9 @@ GEN=(); command -v ninja >/dev/null 2>&1 && GEN=(-G Ninja)
 WANT=" $* "
 
 LIBD="$STAGE/usr/lib/namco-2x-systems"; DOCD="$STAGE/usr/share/doc/namco-2x-systems"
-rm -rf "$STAGE"
+[ "$WANT" = "  " ] || [ "${FRESH:-0}" = 1 ] || [ ! -s "$STAGE/.games" ] && rm -rf "$STAGE"     # every game: from scratch
 install -d "$LIBD" "$STAGE/usr/bin" "$STAGE/usr/share/applications" "$STAGE/usr/share/icons/hicolor/256x256/apps" "$DOCD"
-STAGED="$STAGE/.games"; : > "$STAGED"       # the lines of the games staged (read by build-deb.sh and build-appimage.sh; not packaged)
+STAGED="$STAGE/.games"; touch "$STAGED"     # the lines of the games staged (read by build-deb.sh and build-appimage.sh; not packaged)
 failed=""; skipped=""
 
 while IFS='|' read -r keys folder target bin app icon data title zips extra style desc; do
@@ -48,6 +50,7 @@ while IFS='|' read -r keys folder target bin app icon data title zips extra styl
     need=$(objdump -T "$LIBD/$bin" 2>/dev/null | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
     echo "$title: $(du -h "$LIBD/$bin" | cut -f1), needs ${need:-?}"
     [ "$folder" = aking ] && install -m644 "$G/aking_subtitles.txt" "$LIBD/"      # read from beside the binary (s23/src/s23_subs.c)
+    { grep -v "^[^|]*|$folder|" "$STAGED" || true; } > "$STAGED.new"; mv "$STAGED.new" "$STAGED"      # a game staged before: its new line
     printf '%s\n' "$keys|$folder|$target|$bin|$app|$icon|$data|$title|$zips|$extra|$style|$desc" >> "$STAGED"
     # the command (/usr/bin/ICON), the menu entry and its icon
     printf '#!/bin/sh\nexec /usr/lib/namco-2x-systems/namco-2x-launch %s "$@"\n' "${keys%%,*}" > "$STAGE/usr/bin/$icon"; chmod 755 "$STAGE/usr/bin/$icon"
