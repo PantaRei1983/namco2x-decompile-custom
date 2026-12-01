@@ -85,10 +85,11 @@ for z in $zips; do                                  # "a.zip/b.zip": either one 
 done
 for z in $extra; do fetch "$z"; done
 # Once unpacked the zips are no longer needed, so only complain before that.
+others=$(printf %s "$zips" | cut -s -d" " -f2- | sed "s|/| or |g")     # the board / BIOS zips after the game's own
 if [ -n "$missing" ] && [ -z "$(ls -A extracted 2>/dev/null)" ]; then
     msg="$title needs its ROM files (no game data is included).
 
-Missing:$missing  (needed with it: $zips)
+Missing:$missing${others:+  (with $others, unless your zip already holds it)}
 
 Copy the MAME ROM zip(s) into this folder, then start the game again:
     $data/roms${appdir:+
