@@ -487,6 +487,7 @@ static void render_direct(const s23_render_entry *e)
         p->blend = 0;
         p->prioverchar = 2;                               /* MAME 0.289: render_direct_poly works out (cmode == 1 ? 7 : 0), but render_flush draws EVERY
                                                           * polygon with prioverchar 2 -- text the polygon covers is drawn again over it (Angler King's NOTICE) */
+        if (s23_game.direct_cmode1_over_text && p->cmode == 1) p->prioverchar = 7;   /* (s23_game.h: 500 GP's title) */
 		p->nodepth = p->pv[0].p[0] == 1.f && p->pv[1].p[0] == 1.f && p->pv[2].p[0] == 1.f;   /* no depth given (mantissa 0): out of exact depth */
         GNPOLY++;
     }
@@ -1366,6 +1367,7 @@ void s23_render_frame_end(void)
     { static int lg = -1; if (lg < 0) lg = getenv("S23_RLLOG") != NULL;   /* $S23_RLLOG: the render list drawn each frame (entries) */
       if (lg) fprintf(stderr, "[RL] frame %lu entries %d\n", s23_render_frames, l->count); }
     s23_render_frames++;
+    { void s23_c435_list_done(void); s23_c435_list_done(); }   /* (s23_game.vp_win_scene) */
     s23_render_cur = !s23_render_cur;
     s23_render[s23_render_cur].count = 0;
     memset(s23_render[s23_render_cur].seg_zoff, 0, sizeof s23_render[s23_render_cur].seg_zoff);

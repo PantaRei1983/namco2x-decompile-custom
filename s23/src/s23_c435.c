@@ -67,6 +67,20 @@ static void transpose(int16_t *m) { int16_t t[9]; memcpy(t, m, sizeof t); for (i
 
 int s23_c435_seg;
 float s23_c435_fov_max; int16_t s23_c435_fov_vx, s23_c435_fov_vy; int s23_c435_fov_plain;                     /* the narrowest view (largest projection scale) among this list's clip sets */
+static int win_first = -1, win_cur; static float win_full_fov = 320.f;   /* (s23_game.vp_win_scene) the first entry drawn through the current
+                                                   * window; the projection scale of the last full-screen clip set */
+static void win_to_full(s23_render_list *l, float fov, uint16_t prio)
+{
+    if (win_first >= 0 && win_first < l->count && l->count - win_first > s23_game.vp_win_scene)
+        for (int k = win_first; k < l->count; k++) { s23_render_entry *e = &l->e[k];
+            e->vp_size_x = 320; e->vp_size_y = 240; e->vp_offset_x = 0; e->vp_offset_y = 0; e->vp_ext_y = 0; e->vp_fov = fov; e->vp_prio = prio; }
+    win_first = -1;
+}
+void s23_c435_list_done(void)                     /* the list is complete: a window still open at its end that took the scene (s23_game.vp_win_scene) */
+{
+    if (s23_game.vp_win_scene && win_first >= 0 && win_cur == s23_render_cur) win_to_full(&s23_render[s23_render_cur], win_full_fov, 0x27);
+    win_first = -1;
+}
 static s23_render_entry *new_entry(int type)
 {
     s23_render_list *l = &s23_render[s23_render_cur];
@@ -80,6 +94,12 @@ static s23_render_entry *new_entry(int type)
     e->vp_fov = clip_data[23];
     e->seg = (uint8_t)(s23_c435_seg < 255 ? s23_c435_seg : 255);
     e->zoff = zoff; e->vp_prio = vp_prio;
+    if (s23_game.vp_win_scene && (vp_size_x != 320 || vp_size_y != 240 || vp_offset_x || vp_offset_y)
+        && (win_first < 0 || win_cur != s23_render_cur || win_first >= l->count)) {
+        win_first = l->count - 1; win_cur = s23_render_cur; }
+    { static int lg = -1; if (lg < 0) { S23_SS_ENV(lg); lg = getenv("S23_VPWIN") != NULL; }   /* debug: $S23_VPWIN: each frame with entries drawn through a window */
+      static uint32_t lf = ~0u; if (lg && (vp_size_x != 320 || vp_size_y != 240 || vp_offset_x || vp_offset_y) && lf != rr_frame) { lf = rr_frame;
+          fprintf(stderr, "[VPWIN] f%u type %d vp %d,%d off %d,%d prio %X seg %d\n", rr_frame, type, vp_size_x, vp_size_y, vp_offset_x, vp_offset_y, vp_prio, s23_c435_seg); } }
     return e;
 }
 
@@ -199,8 +219,14 @@ static void state_set(uint16_t type, const uint16_t *p, uint16_t header)
         vp_offset_y = (int16_t)-((int16_t)(((d >> 12) & 0xFFF) << 4) >> 4);
         { const uint32_t here = (rr_frame + 1) * 256u + (uint32_t)(s23_c435_seg & 255); if (null_at != here) vp_set_at = here; }
         vp_prio = p[3];                                   /* (MAME: unused) word 3: 0x27 normally, 0x20 for Panic Park's plate (s23_game.vp_front0) */
+        if (s23_game.vp_win_scene && win_first >= 0) {   /* (s23_game.h) the window closes: was the scene in it? */
+            if (vp_size_x == 320 && vp_size_y == 240 && !vp_offset_x && !vp_offset_y) {
+                if (win_cur == s23_render_cur) win_to_full(&s23_render[s23_render_cur], clip_data[23], vp_prio);
+                win_first = -1;
+            }
+        }
         { static long a = -2, b; if (a == -2) { S23_SS_ENV(a); S23_SS_ENV(b); const char *e = getenv("S23_VPLOG"); a = -1; if (e) sscanf(e, "%ld:%ld", &a, &b); }   /* debug: viewport offsets in frames a..b */
-          if (a >= 0 && (long)rr_frame >= a && (long)rr_frame <= b) fprintf(stderr, "[VP] f%u offset %d %d size %d %d\n", rr_frame, vp_offset_x, vp_offset_y, vp_size_x, vp_size_y); }
+          if (a >= 0 && (long)rr_frame >= a && (long)rr_frame <= b) fprintf(stderr, "[VP] f%u offset %d %d size %d %d seg %d prio %X\n", rr_frame, vp_offset_x, vp_offset_y, vp_size_x, vp_size_y, s23_c435_seg, p[3]); }
         break; }
     case 0x00C8:
         for (int i = 0; i < 8; i++) clip_data[clip_line * 8 + i] = s23_f24(L(p, 2 * i + 1));
@@ -221,6 +247,7 @@ static void state_set(uint16_t type, const uint16_t *p, uint16_t header)
             vp_size_y = (int16_t)(ny * a23 + 0.5f);
             vp_size_x = (int16_t)(nx * a23 + 0.5f);
             vp_ext_y = 0;
+            if (vp_size_x == 320 && vp_size_y == 240) win_full_fov = a23;   /* (s23_game.vp_win_scene) */
             if (s23_game.vp_clip_asym) {                  /* (s23_game.h) the bottom plane's own distance from the centre line */
                 const float a13 = clip_data[13] < 0 ? -clip_data[13] : clip_data[13], a14 = clip_data[14] < 0 ? -clip_data[14] : clip_data[14];
                 const int yb = (int)((a13 > 0.f ? a14 / a13 : a14) * a23 + 0.5f);
@@ -249,6 +276,10 @@ static void render_model(void)                    /* 8: a model of the point ROM
     s23_render_entry *e = new_entry(S23_RE_MODEL);
     if (!e) return;
     e->model = b[1];
+    { static long a = -2, b2; if (a == -2) { S23_SS_ENV(a); S23_SS_ENV(b2); const char *ev = getenv("S23_VPLOG"); a = -1; if (ev) sscanf(ev, "%ld:%ld", &a, &b2); }   /* debug: with $S23_VPLOG, the models between */
+      if (a >= 0 && (long)rr_frame >= a && (long)rr_frame <= b2) fprintf(stderr, "[VPM] f%u model %d seg %d\n", rr_frame, e->model, s23_c435_seg); }
+    { static int lg = -1; if (lg < 0) { S23_SS_ENV(lg); lg = getenv("S23_VPWIN") != NULL; }
+      if (lg && (e->vp_size_x != 320 || e->vp_size_y != 240 || e->vp_offset_x || e->vp_offset_y)) fprintf(stderr, "[VPWM] f%u model %d vp %d,%d off %d,%d seg %d\n", rr_frame, e->model, e->vp_size_x, e->vp_size_y, e->vp_offset_x, e->vp_offset_y, s23_c435_seg); }
     e->model2 = size == 4 ? b[2] : 0;
     { static long why = -2; static int nw; if (why == -2) { S23_SS_ENV(why); S23_SS_ENV(nw); const char *e4 = getenv("S23_WHYMODEL"); why = e4 ? strtol(e4, NULL, 16) : -1; }   /* debug */
       static long wf = -2; if (wf == -2) { const char *ef = getenv("S23_WHYFROM"); wf = ef ? atol(ef) : 0; }

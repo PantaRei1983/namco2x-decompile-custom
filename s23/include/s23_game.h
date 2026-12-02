@@ -27,6 +27,9 @@ typedef struct {
     int cmode1_over_text;                         /* 1 = a model polygon of colour mode 1 stays OVER the text layer (prioverchar 7: MAME's render_direct_poly
                                                    * rule, applied to models too): Motocross Go!'s attract film plays on the text layer and its letter masks
                                                    * (models 0x48DA/0x48DB, cmode 1) cover it -- under the redrawn text the film filled the whole screen */
+    int direct_cmode1_over_text;                  /* 1 = a DIRECT quad of colour mode 1 stays over the text layer (prioverchar 7: MAME render_direct_poly's own
+                                                   * rule, which its render_flush then overrides with 2). 500 GP's title: the (c) line, the namco logo and
+                                                   * CREDIT are direct quads over the checkered text band; the band (a text-layer fade-in) covered them */
     int lit_raw_normal;                           /* 1 = a light-mode-3 normal is NOT normalised: its length is the brightness, 511 = 1 (MAME normalises it).
                                                    * Panic Park's stages bake their light into it: Electric Panic's wall panels carry normals 12 long (dark)
                                                    * and 128 / 256 long where the current runs (lit), as the arcade shows them; the characters' are ~511 */
@@ -122,6 +125,11 @@ typedef struct {
                                                    * Fitted to Downhill Bikers (the arcade footage): 7 on the backdrop, the title bars and the rider cards
                                                    * the 3D riders (priority 8) stand in front of; 4 on the HUD bar and the panels framing a model window,
                                                    * which stay over the 3D view; 0 on the message box and the arrows */
+    int vp_win_scene;                             /* > 0: a viewport WINDOW (any size / offset but the full 320x240) that collects more than this many models
+                                                   * before the game puts the full view back is the 3D scene sent into it by mistake: those models get the full
+                                                   * view that follows. 500 GP sends its scene between the Solo / ADVICE icon window and the restore on the
+                                                   * frames its icon task skips (the screen white with the scene in the icon box for a second, single flicker
+                                                   * frames every ~5 s); the arcade footage shows the full scene there. Its real windows hold < 20 models */
     int vp_front0;                                /* 1 = the viewport state's (0x46) word 3, low 3 bits, is a PRIORITY above depth: lower draws in front (MAME: unused).
                                                    * Panic Park: 7 the scene, 5 the Panic King intro's START button (over the torch statue), 3 a mini-game's timer,
                                                    * 1 its score / lives can (over the flames of Fire Panic), 0 the PANIC PARK plate (over the monitor's NEEDED

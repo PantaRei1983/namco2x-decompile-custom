@@ -140,6 +140,10 @@ static void gp_controls_frame(void)
     ctl_brake = (uint16_t)(pad_lt ? b : toward(ctl_brake, b, step));
     s23_analog_in[0] = ctl_throttle; s23_analog_in[1] = ctl_brake; s23_analog_in[2] = ctl_bank;
 }
+/* the ranking page's circuit picture (models 1683 Jerez, 1684 Paul Ricard, 1685 Suzuka): over the text layer, inside the box the
+ * text layer draws round it -- under the redrawn text the box's dark fill hid it (the arcade footage shows the picture) */
+static int gp_over_text(int model) { return model >= 1683 && model <= 1685; }
+
 static uint16_t gp_analog(int ch)
 {
     static uint32_t last = ~0u;
@@ -194,6 +198,10 @@ const s23_game_t s23_game = {
     .zips = zips, .nzips = (int)(sizeof zips / sizeof zips[0]), .chips = chips, .nchips = (int)(sizeof chips / sizeof chips[0]),
     .super23 = 1, .io_asca3 = 1, .asca_in = gp_asca_in, .input = &gp_input,
     .cz_fog = 1,                                  /* the C404 fog (the attract film's blue haze over the road) */
+    .over_text = gp_over_text,                    /* the ranking's circuit picture */
+    .direct_cmode1_over_text = 1,                 /* the title's (c) line, namco logo and CREDIT over the checkered band (s23_game.h) */
+    .vp_win_scene = 64,                           /* the scene sent into the Solo / ADVICE icon window: full view (s23_game.h) */
+    .direct_uv_edge = 1,                          /* the title's (c) line and logo without the next texel along their edges (s23_game.h) */
     .clock = 169344000u,                          /* BUSCLOCK * 5 (MAME ss23) */
     .px_num = 200, .px_den = 1323,                /* 25.6 MHz / 169.344 MHz */
     .sub_div = 10,                                /* 16.9344 MHz */
