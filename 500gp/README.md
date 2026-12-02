@@ -27,3 +27,11 @@ which is used first.
 
 The controls are analog, like the cabinet's: throttle grip, brake lever and bank sensor.
 Calibrate them once in the test menu (F2) the first time, like on the cabinet.
+
+## Options (Esc menu)
+
+- **Options > Draw distance**: the trackside scenery. *Original* is the arcade (in widescreen, objects pop in at the side edges,
+  where the 4:3 cabinet showed nothing). *Wide sides* (the default) draws the widescreen sides too; *far*, *farther* and *maximum*
+  also draw the course further ahead (more polygons). `draw_distance = 0..4` in 500gp.cfg.
+- **Display > Depth "exact"**: figures standing behind the pit wall stay behind it (with the default order, the official on
+  the Jerez grid shows in front of the wall's namco board).

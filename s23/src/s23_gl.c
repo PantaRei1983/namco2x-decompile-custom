@@ -442,7 +442,10 @@ static int fill_vertices(const s23_built *b)
             if (u < bu0) bu0 = u; if (u > bu1) bu1 = u; if (vv < bv0) bv0 = vv; if (vv > bv1) bv1 = vv;
         }
         const float sl = p->uvslack ? 1.0f : s23_game.uv_clamp ? 0.125f : 1e-3f;   /* (uv_clamp: a clipped corner's u a hair past the art's last texel -- 500 GP's sky dome at 0xD00) */
-        const float uvb[4] = { floorf(bu0 + sl), floorf(bv0 + sl), ceilf(bu1 - sl) - 1.0f, ceilf(bv1 - sl) - 1.0f };
+        /* (uv_clamp) a model's corners carry MAME's half texel: corners on texel EDGES (500 GP's tyre: v 0xE20..0xE50 = rows 0xE20-0xE4F) read
+         * 0.5 past the far edge -- the next row of the tile map (white): the seams' white lines across the tyres. The box takes it off */
+        const float hh = s23_game.uv_clamp && !p->uvslack ? p->uvhalf : 0.f;
+        const float uvb[4] = { floorf(bu0 - hh + sl), floorf(bv0 - hh + sl), ceilf(bu1 - hh - sl) - 1.0f, ceilf(bv1 - hh - sl) - 1.0f };
         const float ub0 = isfinite(uvb[0]) ? uvb[0] : 0, vb0 = isfinite(uvb[1]) ? uvb[1] : 0;
         const float ub1 = !isfinite(uvb[2]) || uvb[2] < ub0 ? ub0 : uvb[2], vb1 = !isfinite(uvb[3]) || uvb[3] < vb0 ? vb0 : uvb[3];
         for (int k = 1; k + 1 < p->n; k++) {

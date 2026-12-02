@@ -442,7 +442,10 @@ static void direct_entry(void)
 static void dma(void)
 {
     { static long a = -2, b; if (a == -2) { S23_SS_ENV(a); S23_SS_ENV(b); const char *e = getenv("S23_STLOG"); a = -1; if (e) sscanf(e, "%ld:%ld", &a, &b); }   /* debug */
-      if (a >= 0 && (long)rr_frame >= a && (long)rr_frame <= b) fprintf(stderr, "[DMA] f%u adr %08X size %X pc %08X\n", rr_frame, c435.address, c435.size, rr_pc); }
+      if (a >= 0 && (long)rr_frame >= a && (long)rr_frame <= b) { fprintf(stderr, "[DMA] f%u adr %08X size %X pc %08X ra %08X", rr_frame, c435.address, c435.size, rr_pc, (uint32_t)RG8(0xF8));
+          if (getenv("S23_DMASTACK")) { const uint32_t sp = (uint32_t)RG8(0xE8); for (uint32_t o = 0; o < 0x200; o += 4) { const uint32_t w = (uint32_t)rr_read((sp + o) & 0x1FFFFFFFu, 4);   /* return addresses on the stack */
+              if (w >= 0x80000400u && w < 0x800C0000u && !(w & 3)) fprintf(stderr, " +%X:%08X", o, w); } }
+          fprintf(stderr, "\n"); } }
     const int spr = s23_game.gorgon && s23_game.gorgon->sprite_mode();   /* GORgON: PIO mode bit 0 = this DMA is sprite data (MAME c435_dma) */
     for (uint32_t pos = 0; pos < c435.size && pos < 0x1000000u; pos += 2) {
         dma_at = (c435.address & 0x1FFFFFFFu) + pos;

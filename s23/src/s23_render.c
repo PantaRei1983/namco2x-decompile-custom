@@ -432,7 +432,7 @@ static void render_model(const s23_render_entry *e)
         p->blend = (int)((h >> 10) & 1);                    /* known before finish() (the S23_XYCULL_BLEND test); effects() sets it again */
         if (p->n >= 3 && finish(p, e, (int)((h & 0x300) >> 8), polyshift, 17, 0x1FFFF, 0xFFFC0000u)) {
             p->stencil = stencil; p->cmode = cmode; p->tbase = tbase; p->color_base = color << 8; p->boost = 0;
-            p->uvslack = 0;
+            p->uvslack = 0; p->uvhalf = (stencil || s23_game.uv_edge) ? 0.f : 0.5f;   /* (the vertices' half texel, above) */
             if (s23_game.crack_fill && !(h >> 10 & 1)) { const float d = s23_game.crack_fill(e); if (d > 0.f) { crack_fill(p, d); p->uvslack = 1; } }   /* (s23_game.h) */
             { static int lg = -1; static uint8_t seen[0x8000]; if (lg < 0) lg = getenv("S23_CMODELOG") != NULL;   /* debug: each model's first colour mode >= 2 */
               if (lg && cmode >= 2 && e->model >= 0 && e->model < 0x8000 && !(seen[e->model] & (1 << (cmode & 7)))) { seen[e->model] |= (uint8_t)(1 << (cmode & 7));
@@ -491,7 +491,7 @@ static void render_immediate(const s23_render_entry *e)
           (unsigned)q->u[0], (unsigned)q->v[0], (unsigned)q->u[1], (unsigned)q->v[1], (unsigned)q->u[2], (unsigned)q->v[2], (unsigned)q->i[0], (unsigned)q->i[1]); }
     p->blend = (int)((h >> 10) & 1);
     if (p->n >= 3 && finish(p, e, 2, q->zbias, 16, 0xFFFF, 0xFFFE0000u)) {
-        p->stencil = (int)((h >> 11) & 1); p->cmode = 0; p->tbase = 0; p->boost = boost; p->solid = 0; p->uvslack = 0;
+        p->stencil = (int)((h >> 11) & 1); p->cmode = 0; p->tbase = 0; p->boost = boost; p->solid = 0; p->uvslack = 0; p->uvhalf = 0.f;
         for (int i = 1; i < ne && i < 4; i++) if (q->z[i] != q->z[0]) p->flat = 0;   /* corners at different depths: 3D (s23_poly.flat) */
         /* THE PHOTO SQUARE of an immediate (Gunmen Wars' diamond graph: u 0x8000-0x8080, v 0xF000-0xF080 -- u bit 15 set, the area starting
          * at u 0, v 0xF000): drawn from the photo page's 128 x 128 player picture, as the team select's model slot. Only that square: the
@@ -543,7 +543,7 @@ static void render_direct(const s23_render_entry *e)
         p->tbase = (d[2] & 0xF) << 12 | ((d[2] >> 7) & 1) << 16;
         p->cmode = (d[2] & 0x70) >> 4;
         p->vp_size_x = e->vp_size_x; p->vp_size_y = e->vp_size_y; p->vp_offset_x = e->vp_offset_x; p->vp_offset_y = e->vp_offset_y; p->vp_ext_y = 0;
-        p->clip43 = 0; p->boost = 0; p->solid = 0; p->uvslack = 0;
+        p->clip43 = 0; p->boost = 0; p->solid = 0; p->uvslack = 0; p->uvhalf = 0.f;
         p->entry = (int)(e - FS->list.e); p->model = -1; p->role = 0; p->flat = 1;
         effects(p, (d[2] >> 8) & 0x7F, 0, 0, (d[2] >> 15) & 1);
         p->fog = 0;                                       /* MAME: a direct polygon's fog factor is 0 (screen-space panels: Crisis Zone's RULES) */
@@ -676,9 +676,9 @@ static void span(const poly *p, int y, int x0, int x1, const float *s, const flo
         for (int k = 0; k < p->n; k++) { const float oz = p->pv[k].p[0] != 0 ? p->pv[k].p[0] : 1e-30f, uu = p->pv[k].p[1] / oz, vv = p->pv[k].p[2] / oz;
             if (uu < bu0) bu0 = uu; if (uu > bu1) bu1 = uu; if (vv < bv0) bv0 = vv; if (vv > bv1) bv1 = vv; }
         if (isfinite(bu0) && isfinite(bu1) && isfinite(bv0) && isfinite(bv1) && bu1 - bu0 < 1e6f && bv1 - bv0 < 1e6f) {
-            const float sl = p->uvslack ? 1.0f : 0.125f;   /* (the slack: s23_gl.c's) */
-            ub[0] = (int32_t)floorf(bu0 + sl); ub[1] = (int32_t)floorf(bv0 + sl);
-            ub[2] = (int32_t)ceilf(bu1 - sl) - 1; ub[3] = (int32_t)ceilf(bv1 - sl) - 1;
+            const float sl = p->uvslack ? 1.0f : 0.125f, h = p->uvslack ? 0.f : p->uvhalf;   /* (the slack and the half texel: s23_gl.c's) */
+            ub[0] = (int32_t)floorf(bu0 - h + sl); ub[1] = (int32_t)floorf(bv0 - h + sl);
+            ub[2] = (int32_t)ceilf(bu1 - h - sl) - 1; ub[3] = (int32_t)ceilf(bv1 - h - sl) - 1;
             if (ub[2] < ub[0]) ub[2] = ub[0]; if (ub[3] < ub[1]) ub[3] = ub[1]; }
     }
     for (int x = x0; x < x1; x++, z += d[0], u += d[1], v += d[2], i += d[3]) {
