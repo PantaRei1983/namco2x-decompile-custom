@@ -30,8 +30,9 @@ Calibrate them once in the test menu (F2) the first time, like on the cabinet.
 
 ## Options (Esc menu)
 
-- **Options > Draw distance**: the trackside scenery. *Original* is the arcade (in widescreen, objects pop in at the side edges,
-  where the 4:3 cabinet showed nothing). *Wide sides* (the default) draws the widescreen sides too; *far*, *farther* and *maximum*
-  also draw the course further ahead (more polygons). `draw_distance = 0..4` in 500gp.cfg.
+- **Options > Wide sides** (on by default): the trackside scenery across the whole widescreen picture. Off = the arcade, which
+  keeps only what lies inside the 4:3 view, so in widescreen objects pop in at the side edges. `wide_sides = 0 / 1` in 500gp.cfg.
+- **Options > Draw distance**: *original* (the arcade), *far*, *farther*, *maximum* -- the scenery further along the course comes
+  on earlier (more polygons). `draw_ahead = 0..3` in 500gp.cfg.
 - **Display > Depth "exact"**: figures standing behind the pit wall stay behind it (with the default order, the official on
   the Jerez grid shows in front of the wall's namco board).
