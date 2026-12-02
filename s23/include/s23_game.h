@@ -120,6 +120,10 @@ typedef struct {
                                                    * a row whose edge repeats (160 pixels of it) repeats it (the dithered strip over the race HUD); the plain
                                                    * full-row bands are not used (the tread bars with their titles stay 4:3) */
     int wide_text_wrap_y0;
+    int rec_analog;                               /* the session recording (<tag>_last.rec) keeps this many analog inputs (s23_analog_in[0..]) too, " A v0 v1 .."
+                                                   * after the F line's fields, and a replay sets them (s23_rec_analog_replay = 1). 500 GP: throttle, brake, bank */
+    int (*wide_text_wrap_fn)(const void *list);   /* optional: this frame's wide_text_wrap_y0 (>= 0: wrap on, from that row down the repeat search too), -1 = no
+                                                   * wrap -- the frame's render list (s23_render_list) to tell its screen. 500 GP: the title's checkered bands */
     int direct_uv_edge;                           /* 1 = direct quads sample their texture range as written (no +0.5 texel, MAME's): Downhill Bikers' full-screen
                                                    * pictures showed the next texel column / row along their right and bottom edge (coloured dashes) */
     int wide_fill;                                /* 1 = widescreen: a flat full-screen model rectangle that reaches a 4:3 edge goes on into the side strip
@@ -223,6 +227,11 @@ typedef struct {
                                                    * buttons (Panic Park: two START buttons, the operator's Up / Down / Enter); test_on = the Test switch's state */
     int (*mem_read)(uint32_t p, int size, uint32_t *v);
     int (*mem_write)(uint32_t p, int size, uint32_t v);
+    float (*crack_fill)(const void *entry);       /* optional: > 0 = an opaque polygon of this render-list entry (s23_render_entry) is drawn that many screen
+                                                   * pixels bigger all round. 500 GP: the sky dome (placed at the camera, v -1 -1 -1) -- its clipped pieces left
+                                                   * a dotted line of the background colour across the sky, plain at internal resolutions above 1x */
+    void (*vblank_inputs)(void);                  /* optional: at each vertical blank, before the session recording / replay takes the inputs -- a game's analog
+                                                   * controls made from the keys / pad here are what s23_game.rec_analog records and the next frame reads */
     void (*list_hook)(void *list);
     const uint16_t (*spr_fx)[2]; int n_spr_fx;   /* optional, GORgON: the effect sprites (water spray, foam) by first tile, lo..hi inclusive: the display
                                                    * option "Effects" draws them filtered instead of nearest-stretched (src/s23_gl.c spr_fx_run) */

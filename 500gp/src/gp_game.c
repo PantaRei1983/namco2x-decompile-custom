@@ -126,7 +126,8 @@ static int toward(int v, int target, int step) { return v < target ? (target - v
 static void gp_controls_frame(void)
 {
     static int scripted = -1; if (scripted < 0) scripted = getenv("S23_ANALOG") != NULL;
-    if (scripted) return;
+    extern int s23_rec_analog_replay;
+    if (scripted || s23_rec_analog_replay) return;     /* (a replay of a recording with the analog inputs sets them itself) */
     const uint16_t in = s23_inputs;
     const int step = 2560;
     int t = (in & GP_IN_THROTTLE) ? 0xFFFF : 0x0100, b = (in & GP_IN_BRAKE) ? 0xFFFF : 0x0100;
@@ -146,6 +147,39 @@ static void gp_controls_frame(void)
  * Yamaha nothing moved) */
 #include "../../s23/src/s23_c435.h"
 #define GP_TAG_GRADE 0x6E5A0001u                  /* (gp_over_text_entry) */
+/* widescreen, the title (its logo, model 1747, is in the list only then): the checkered bands carry on into the side strips, their period
+ * repeated (s23_game.wide_text_wrap_fn) -- the plain full-row bands made streaks of single colours there */
+static int gp_wide_text_wrap(const void *lv)
+{
+    const s23_render_list *l = lv;
+    for (int i = 0; i < l->count; i++) if (l->e[i].type == S23_RE_MODEL && l->e[i].model == 1747) return 0;
+    return -1;
+}
+
+/* the text layer's pixel at screen x, y of the frame being snapshotted (as s23_text_layer): 1 = opaque */
+#include <stddef.h>
+#include "../../s23/src/s23_frame.h"
+static uint32_t gp_be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
+static int gp_text_opaque(const s23_frame_state *fs, int x, int y)
+{
+    const uint8_t *chr = fs->text, *map = fs->text + 0x1E000;
+    const uint32_t sy = ((uint32_t)y + fs->yscroll) & 0x3FF, px = ((uint32_t)x + fs->linexscroll[sy]) & 0x3FF;
+    const uint32_t mo = 2u * (((sy >> 4) << 6) | ((px >> 4) & 0x3F));
+    const uint16_t t = (uint16_t)(map[mo] << 8 | map[mo + 1]);
+    const uint32_t fxm = (t & 0x0400) ? 0x00 : 0x3C, fym = (t & 0x0800) ? 0x1E : 0x00;
+    const uint32_t ca = (uint32_t)(t & 0x03FF) << 5 | (((sy & 0xF) << 1) ^ fym);
+    const uint64_t cd = (uint64_t)gp_be32(chr + 4u * ca) << 32 | gp_be32(chr + 4u * (ca | 1));
+    return ((cd >> ((((px & 0xF)) << 2) ^ fxm)) & 0xF) != 0xF;
+}
+
+/* the sky dome (an entry placed at the camera, v = -1 -1 -1; model 7672 at Suzuka) a little bigger all round: its clipped pieces left a dotted
+ * line of the background grey across the sky (the user's cockpit view, plain from 1080p) */
+static float gp_crack_fill(const void *ev)
+{
+    const s23_render_entry *e = ev;
+    return e->type == S23_RE_MODEL && e->v[0] == -1 && e->v[1] == -1 && e->v[2] == -1 ? 0.75f : 0.f;
+}
+
 static void gp_list_hook(void *lv)
 {
     s23_render_list *l = (s23_render_list *)lv;
@@ -158,14 +192,30 @@ static void gp_list_hook(void *lv)
     for (int i = 0; i < l->count && !race; i++)        /* the tachometer needle's window (the needle: model 1808 Suzuki / Honda, 1810 Yamaha) */
         if (l->e[i].vp_size_x == 48 && l->e[i].vp_size_y == 56 && l->e[i].vp_offset_x == 255 && l->e[i].vp_offset_y == -164) race = 1;
     if (!race) return;
-    static const int16_t sh[4][4] = {
-        { 0, 0, 200, 380 },                            /* POSITION, COURSE RECORD (x 0-192, y 27-116) and TOP5 below (x 0-160, y 132-368) */
-        { 444, 0, 640, 126 },                          /* TIME, LAPTIME (x 448-640; the corner-speed panel ends at 440) */
+    /* the text layer's blocks (x0, y0, x1, y1 in 4:3 board pixels) and which way they go */
+    static const int16_t sh[5][4] = {
+        { 0, 0, 200, 126 },                            /* POSITION, COURSE RECORD (x 0-192, y 27-116) */
+        { 0, 126, 160, 380 },                          /* TOP5 (x 0-159, y 132-368) -- READY!'s left checker starts at x 160 (y 188-222) */
+        { 444, 0, 640, 300 },                          /* TIME, LAPTIME and the laps before under it (y1: below; the corner-speed panel ends at 440) */
         { 0, 394, 476, 480 },                          /* the rival bar (x 0-467, y 397-479) */
         { 500, 300, 640, 470 } };                      /* the speedometer and the tachometer (x 513-640, y 320-450); its needle: below */
-    static const int dir[4] = { -1, 1, -1, 1 };
-    for (int i = 0; i < 4; i++) { memcpy(l->tshift[i], sh[i], sizeof sh[i]); l->tshift[i][4] = (int16_t)(dir[i] * ex); }
-    l->ntshift = 4;
+    static const int dir[5] = { -1, -1, 1, -1, 1 };
+    int start = 0;                                     /* the start: the lights' window (96x72) is up, READY! slides across -- its right checker
+                                                        * passes x 444-520 at y 188-222, so TIME's block stops at y 126 then (no laps before yet) */
+    for (int i = 0; i < l->count && !start; i++) if (l->e[i].vp_size_x == 96 && l->e[i].vp_size_y == 72) start = 1;
+    for (int i = 0; i < 5; i++) { memcpy(l->tshift[i], sh[i], sizeof sh[i]); l->tshift[i][4] = (int16_t)(dir[i] * ex); }
+    if (start) l->tshift[2][3] = 126;
+    else {                                             /* the laps before, stacked under LAPTIME (x 475-626): TIME's block reaches down as far as
+                                                        * the text at x 600 runs on from LAPTIME's box (gaps up to 8 rows) -- a banner lower down
+                                                        * (READY!'s kind, y 188-222) is not taken along unless the boxes reach it */
+        const s23_frame_state *fs = (const s23_frame_state *)(const void *)((const char *)lv - offsetof(s23_frame_state, list));
+        int last = 116;
+        for (int y = 117; y < 300 && y - last <= 8; y++) if (gp_text_opaque(fs, 600, y)) last = y;
+        l->tshift[2][3] = (int16_t)(last + 2 > 126 ? last + 2 : 126);
+    }
+    l->ntshift = 5;
+    /* the direct quads go with the same blocks, but beside TIME only above y 126: the opponents' name boards are direct quads too */
+    static const int16_t dsh[5][4] = { { 0, 0, 200, 126 }, { 0, 126, 160, 380 }, { 444, 0, 640, 126 }, { 0, 394, 476, 480 }, { 500, 300, 640, 470 } };
     /* the tachometer's needle (model 1808 / 1810) is drawn through its own 48x56 window at 255,-164: the window goes along */
     for (int k = 0; k < l->count; k++) { s23_render_entry *e = &l->e[k];
         if (e->vp_size_x == 48 && e->vp_size_y == 56 && e->vp_offset_x == 255 && e->vp_offset_y == -164) e->vp_offset_x = (int16_t)(255 + ex); }
@@ -176,8 +226,8 @@ static void gp_list_hook(void *lv)
         int cx = 0, cy = 0;
         for (int v = 0; v < 4; v++) { cx += (int16_t)e->d[4 + v * 6 + 2]; cy += (int16_t)e->d[4 + v * 6 + 3]; }
         cx = cx / 4 + 320; cy = cy / 4 + 240;
-        for (int i = 0; i < 4; i++)
-            if (cx >= sh[i][0] && cx < sh[i][2] && cy >= sh[i][1] && cy < sh[i][3]) {
+        for (int i = 0; i < 5; i++)
+            if (cx >= dsh[i][0] && cx < dsh[i][2] && cy >= dsh[i][1] && cy < dsh[i][3]) {
                 for (int v = 0; v < 4; v++) e->d[4 + v * 6 + 2] = (uint16_t)(int16_t)((int16_t)e->d[4 + v * 6 + 2] + dir[i] * ex);
                 break;
             }
@@ -214,10 +264,9 @@ static void gp_wide_cull(void)
     if (want != cur) { memcpy(&w, &want, 4); m[0] = (uint8_t)(w >> 24); m[1] = (uint8_t)(w >> 16); m[2] = (uint8_t)(w >> 8); m[3] = (uint8_t)w; }
     written = want;
 }
+static void gp_vblank(void) { gp_controls_frame(); gp_wide_cull(); }   /* once a frame, at the vertical blank: what the recording keeps (s23_game.rec_analog) */
 static uint16_t gp_analog(int ch)
 {
-    static uint32_t last = ~0u;
-    if (rr_frame != last) { last = rr_frame; gp_controls_frame(); gp_wide_cull(); }   /* once a frame, so a replay repeats it */
     const uint16_t v = (ch & 7) <= 2 ? s23_analog_in[ch & 7] : 0x8000;
     return (uint16_t)((v & 0xFFC0) >> 6);
 }
@@ -273,7 +322,11 @@ const s23_game_t s23_game = {
     .vp_win_scene = 64,                           /* the scene sent into the Solo / ADVICE icon window: full view (s23_game.h) */
     .direct_uv_edge = 1,                          /* the title's (c) line and logo without the next texel along their edges (s23_game.h) */
     .cmode_shift29 = 1,                           /* the trackside jumbotrons in colour (MT 09461, s23_game.h) */
-    .list_hook = gp_list_hook,                    /* widescreen: the race HUD out to the edges */
+    .vblank_inputs = gp_vblank,
+    .crack_fill = gp_crack_fill,                  /* the sky dome without the dotted line */
+    .rec_analog = 3,                              /* the recording keeps throttle, brake and bank (a pad's race replays) */
+    .list_hook = gp_list_hook,
+    .wide_text_wrap_fn = gp_wide_text_wrap,       /* 16:9: the title's checkered bands into the sides */                    /* widescreen: the race HUD out to the edges */
     .vp_sticky_win = 1,                           /* the tachometer needle kept in its window (s23_game.h) */
     .uv_clamp = 1,                                /* GPU: no stray texel along the sky pieces' edges (s23_game.h) */
     .clock = 169344000u,                          /* BUSCLOCK * 5 (MAME ss23) */

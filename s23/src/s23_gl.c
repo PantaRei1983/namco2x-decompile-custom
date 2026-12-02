@@ -208,7 +208,7 @@ static const char *fs_text =
     "uniform sampler2D t_mix, t_pal, t_prio, t_band, t_wrap;\n"
     "uniform int u_ex, u_scale, u_h, u_pass, u_fade, u_ff, u_alpha, u_amask, u_c12, u_c13;\n"
     "uniform ivec3 u_fcol;\n"
-    "uniform int u_nts; uniform int u_td[4]; uniform ivec4 u_ts[4];\n"   /* text-layer shifts (widescreen HUD): rect x0,y0,x1,y1 moved by td (up to 4) */
+    "uniform int u_nts; uniform int u_td[6]; uniform ivec4 u_ts[6];\n"   /* text-layer shifts (widescreen HUD): rect x0,y0,x1,y1 moved by td (up to 6) */
     "bool in_ts(ivec2 p, ivec4 r) { return p.x >= r.x && p.x < r.z && p.y >= r.y && p.y < r.w; }\n"
     "uniform int u_nst; uniform ivec4 u_st0, u_st1;\n"   /* stretch bands (widescreen HUD): rows y0..y1, the part left of L to the left
                                                           * edge, right of R to the right edge, L..R stretched between (Crisis Zone's bars) */
@@ -220,7 +220,7 @@ static const char *fs_text =
     "  else if (u_nst > 1 && px.y >= u_st1.x && px.y < u_st1.y) px.x = st_x(px.x, u_st1);\n"
     "  if (u_nts > 0) {\n"
     "    int hit = -1; bool away = false;\n"
-    "    for (int i = 0; i < 4; i++) if (i < u_nts) { if (hit < 0 && in_ts(ivec2(px.x - u_td[i], px.y), u_ts[i])) hit = i; if (in_ts(px, u_ts[i])) away = true; }\n"
+    "    for (int i = 0; i < 6; i++) if (i < u_nts) { if (hit < 0 && in_ts(ivec2(px.x - u_td[i], px.y), u_ts[i])) hit = i; if (in_ts(px, u_ts[i])) away = true; }\n"
     "    if (hit >= 0) px.x -= u_td[hit]; else if (away) discard;\n"   /* (moved away from here) */
     "  }\n"
     "  uint mv;\n"
@@ -441,7 +441,8 @@ static int fill_vertices(const s23_built *b)
             const float ooz = v->p[0] != 0 ? v->p[0] : 1e-30f, u = v->p[1] / ooz, vv = v->p[2] / ooz;
             if (u < bu0) bu0 = u; if (u > bu1) bu1 = u; if (vv < bv0) bv0 = vv; if (vv > bv1) bv1 = vv;
         }
-        const float uvb[4] = { floorf(bu0 + 1e-3f), floorf(bv0 + 1e-3f), ceilf(bu1 - 1e-3f) - 1.0f, ceilf(bv1 - 1e-3f) - 1.0f };
+        const float sl = p->uvslack ? 1.0f : s23_game.uv_clamp ? 0.125f : 1e-3f;   /* (uv_clamp: a clipped corner's u a hair past the art's last texel -- 500 GP's sky dome at 0xD00) */
+        const float uvb[4] = { floorf(bu0 + sl), floorf(bv0 + sl), ceilf(bu1 - sl) - 1.0f, ceilf(bv1 - sl) - 1.0f };
         const float ub0 = isfinite(uvb[0]) ? uvb[0] : 0, vb0 = isfinite(uvb[1]) ? uvb[1] : 0;
         const float ub1 = !isfinite(uvb[2]) || uvb[2] < ub0 ? ub0 : uvb[2], vb1 = !isfinite(uvb[3]) || uvb[3] < vb0 ? vb0 : uvb[3];
         for (int k = 1; k + 1 < p->n; k++) {
@@ -645,9 +646,9 @@ static void text_pass(const s23_built *b, int pass)
     p_glUniform1i(ut[6], (C4(0x1A) & 2) && C4(0x19)); p_glUniform1i(ut[7], 0xFF - C4(0x19));
     p_glUniform1i(ut[8], 0xFF - C4(0x15)); p_glUniform1i(ut[9], C4(0x14)); p_glUniform1i(ut[10], s23_game.text_no_range ? 0x100 : C4(0x12)); p_glUniform1i(ut[11], C4(0x13));
     p_glUniform3i(ut[12], C4(0x16), C4(0x17), C4(0x18)); p_glUniform1i(ut[13], ex); p_glUniform1i(ut[14], 3);
-    { const s23_render_list *l = &fs->list; const int n = ex > 0 ? (l->ntshift < 4 ? l->ntshift : 4) : 0;   /* the text-layer shifts */
+    { const s23_render_list *l = &fs->list; const int n = ex > 0 ? (l->ntshift < 6 ? l->ntshift : 6) : 0;   /* the text-layer shifts */
       p_glUniform1i(ut[15], n);
-      if (n > 0) { GLint r[16], d[4]; for (int i = 0; i < n; i++) { for (int j = 0; j < 4; j++) r[4 * i + j] = l->tshift[i][j]; d[i] = l->tshift[i][4]; }
+      if (n > 0) { GLint r[24], d[6]; for (int i = 0; i < n; i++) { for (int j = 0; j < 4; j++) r[4 * i + j] = l->tshift[i][j]; d[i] = l->tshift[i][4]; }
                    p_glUniform4iv(ut[16], n, r); p_glUniform1iv(ut[17], n, d); }
       const int ns = ex > 0 ? (l->ntstretch < 2 ? l->ntstretch : 2) : 0;   /* the stretch bands */
       p_glUniform1i(ut[20], ns);
