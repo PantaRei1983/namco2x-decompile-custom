@@ -164,6 +164,19 @@ static void gp_list_hook(void *lv)
     static const int dir[4] = { -1, 1, -1, -1 };
     for (int i = 0; i < 4; i++) { memcpy(l->tshift[i], sh[i], sizeof sh[i]); l->tshift[i][4] = (int16_t)(dir[i] * ex); }
     l->ntshift = 4;
+    /* what the HUD draws over the text as direct quads goes along with its block: TOP5's places, flags, names and gaps, the rival bar's gap */
+    for (int k = 0; k < l->count; k++) {
+        s23_render_entry *e = &l->e[k];
+        if (e->type != S23_RE_DIRECT) continue;
+        int cx = 0, cy = 0;
+        for (int v = 0; v < 4; v++) { cx += (int16_t)e->d[4 + v * 6 + 2]; cy += (int16_t)e->d[4 + v * 6 + 3]; }
+        cx = cx / 4 + 320; cy = cy / 4 + 240;
+        for (int i = 0; i < 4; i++)
+            if (cx >= sh[i][0] && cx < sh[i][2] && cy >= sh[i][1] && cy < sh[i][3]) {
+                for (int v = 0; v < 4; v++) e->d[4 + v * 6 + 2] = (uint16_t)(int16_t)((int16_t)e->d[4 + v * 6 + 2] + dir[i] * ex);
+                break;
+            }
+    }
 }
 
 /* over the text layer:
