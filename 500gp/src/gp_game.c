@@ -141,8 +141,8 @@ static void gp_controls_frame(void)
     s23_analog_in[0] = ctl_throttle; s23_analog_in[1] = ctl_brake; s23_analog_in[2] = ctl_bank;
 }
 /* WIDESCREEN: the race HUD (text layer) out to the edges, as the user marked on his 16:9 screenshots -- POSITION / COURSE RECORD (top left)
- * and the TOP5 panel left, TIME / LAPTIME (top right) right, the rival bar along the bottom (it starts at the 4:3 left edge) left. The course
- * map, LAP, the messages, the speedometer and the tachometer stay. In the race only: the tachometer needle (model 1808) is in the list */
+ * and the TOP5 panel left, TIME / LAPTIME (top right) right, the rival bar along the bottom (it starts at the 4:3 left edge) left, the
+ * speedometer and the tachometer with its needle right (asked next). The course map, LAP and the messages stay. In the race only: the tachometer needle (model 1808) is in the list */
 #include "../../s23/src/s23_c435.h"
 #define GP_TAG_GRADE 0x6E5A0001u                  /* (gp_over_text_entry) */
 static void gp_list_hook(void *lv)
@@ -157,13 +157,16 @@ static void gp_list_hook(void *lv)
     for (int i = 0; i < l->count && !race; i++) if (l->e[i].type == S23_RE_MODEL && l->e[i].model == 1808) race = 1;
     if (!race) return;
     static const int16_t sh[4][4] = {
-        { 0, 0, 204, 126 },                            /* POSITION, COURSE RECORD (x 0-192, y 27-116) */
+        { 0, 0, 200, 380 },                            /* POSITION, COURSE RECORD (x 0-192, y 27-116) and TOP5 below (x 0-160, y 132-368) */
         { 436, 0, 640, 126 },                          /* TIME, LAPTIME (x 448-640) */
-        { 0, 126, 172, 380 },                          /* TOP5 (x 0-160, y 132-368) */
-        { 0, 394, 476, 480 } };                        /* the rival bar (x 0-467, y 397-479) */
-    static const int dir[4] = { -1, 1, -1, -1 };
+        { 0, 394, 476, 480 },                          /* the rival bar (x 0-467, y 397-479) */
+        { 500, 300, 640, 470 } };                      /* the speedometer and the tachometer (x 513-640, y 320-450); its needle: below */
+    static const int dir[4] = { -1, 1, -1, 1 };
     for (int i = 0; i < 4; i++) { memcpy(l->tshift[i], sh[i], sizeof sh[i]); l->tshift[i][4] = (int16_t)(dir[i] * ex); }
     l->ntshift = 4;
+    /* the tachometer's needle (model 1808) is drawn through its own 48x56 window at 255,-164: the window goes along */
+    for (int k = 0; k < l->count; k++) { s23_render_entry *e = &l->e[k];
+        if (e->vp_size_x == 48 && e->vp_size_y == 56 && e->vp_offset_x == 255 && e->vp_offset_y == -164) e->vp_offset_x = (int16_t)(255 + ex); }
     /* what the HUD draws over the text as direct quads goes along with its block: TOP5's places, flags, names and gaps, the rival bar's gap */
     for (int k = 0; k < l->count; k++) {
         s23_render_entry *e = &l->e[k];
