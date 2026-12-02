@@ -244,27 +244,7 @@ static int gp_over_text(int model) { return model >= 1683 && model <= 1685; }
  *   time-over run); what marks it is its spot, the one of model 1672 (a flat piece there) -- the list hook tags the entries sharing it */
 static int gp_over_text_entry(const void *ev) { const s23_render_entry *e = ev; return e->tag == GP_TAG_GRADE; }
 
-/* WIDESCREEN, the game's own cull: the scenery is culled by its bearing from the camera, |angle| < the view's half-angle -- a float at gp - 0x602C
- * (0x80147DC4) in 0x10000-a-turn units, 5438.6 = 29.88 deg, written by its projection set-up (0x800975C4, only when the view changes) and read
- * only by the three bearing tests (0x80095FA0, 0x800965CC, 0x80097294; the projection itself keeps the sine / cosine it took then). In a
- * widescreen picture the sides showed scenery popping in and out (the user); the limit moves out by what the half-view gained (Hor+), the
- * game's own value back in 4:3 */
-#include <math.h>
-#include "lift_rt.h"
-#include "../../engine/wide_cull.h"
-static void gp_wide_cull(void)
-{
-    static float orig, written = -1.f;
-    uint8_t *m = s23_ram + 0x147DC4;
-    uint32_t w = (uint32_t)m[0] << 24 | (uint32_t)m[1] << 16 | (uint32_t)m[2] << 8 | m[3]; float cur; memcpy(&cur, &w, 4);
-    if (cur != written) orig = cur;                        /* the game's own (new) value */
-    if (!(orig > 1000.f && orig < 16384.f)) return;        /* not set up yet / not a view angle */
-    int s23_gl_wide(void); const int ex = s23_gl_wide();
-    const float want = ex > 0 ? (float)eng_wide_cull((uint32_t)(orig + 0.5f), orig * 360.0 / 65536.0, (320.0 + ex) / 320.0) : orig;
-    if (want != cur) { memcpy(&w, &want, 4); m[0] = (uint8_t)(w >> 24); m[1] = (uint8_t)(w >> 16); m[2] = (uint8_t)(w >> 8); m[3] = (uint8_t)w; }
-    written = want;
-}
-static void gp_vblank(void) { gp_controls_frame(); gp_wide_cull(); }   /* once a frame, at the vertical blank: what the recording keeps (s23_game.rec_analog) */
+static void gp_vblank(void) { gp_controls_frame(); }   /* once a frame, at the vertical blank: what the recording keeps (s23_game.rec_analog) */
 static uint16_t gp_analog(int ch)
 {
     const uint16_t v = (ch & 7) <= 2 ? s23_analog_in[ch & 7] : 0x8000;
