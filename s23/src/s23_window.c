@@ -445,7 +445,13 @@ static int pass(int new_frame)
           n++;                                                  /* window passes: the menu holds the game, not the window */
           static long every = -1; static char dir[512];         /* S23_WINSHOTS=dir:every -- the same, every N passes (README pictures) */
           if (every < 0) { every = 0; const char *e = getenv("S23_WINSHOTS"); if (e) { snprintf(dir, sizeof dir, "%s", e); char *c = strrchr(dir, ':'); if (c) { *c = 0; every = atol(c + 1); } } }
-          if (every > 0 && n % every == 0) { snprintf(path, sizeof path, "%s/w%06ld.ppm", dir, n); at = n; }
+          { static int nr = -1; static long ra[8], rb[8];          /* $S23_WINSHOTS_RANGE=a-b[,c-d..]: only in these game frames, named by game frame */
+            if (nr < 0) { nr = 0; const char *e = getenv("S23_WINSHOTS_RANGE"); while (e && nr < 8 && sscanf(e, "%ld-%ld", &ra[nr], &rb[nr]) == 2) { nr++; e = strchr(e, ','); if (e) e++; } }
+            extern uint32_t rr_frame; int in = !nr; for (int k = 0; k < nr; k++) in |= (long)rr_frame >= ra[k] && (long)rr_frame <= rb[k];
+            static uint32_t lastf = ~0u;
+            if (every > 0 && in && (nr ? rr_frame != lastf && rr_frame % (uint32_t)every == 0 : n % every == 0)) {
+                if (nr) { snprintf(path, sizeof path, "%s/f%06u.ppm", dir, rr_frame); lastf = rr_frame; } else snprintf(path, sizeof path, "%s/w%06ld.ppm", dir, n);
+                at = n; } }
           if (at > 0 && n == at) {
               int dw, dh; SDL_GL_GetDrawableSize(win, &dw, &dh);
               unsigned char *buf = malloc((size_t)dw * dh * 3);

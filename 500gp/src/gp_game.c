@@ -305,6 +305,10 @@ const s23_game_t s23_game = {
     .vblank_inputs = gp_vblank,
     .crack_fill = gp_crack_fill,                  /* the sky dome without the dotted line */
     .rec_analog = 3,                              /* the recording keeps throttle, brake and bank (a pad's race replays) */
+    .sort_clip = 1,                               /* depth keys from the part of each polygon on the screen (s23_game.h): Jerez grid's namco board */
+    .no_hud_shift = 1,                            /* widescreen: no generic move of "screen-plane" models -- 500 GP's HUD is text, direct quads and windows
+                                                   * (gp_list_hook); the generic move caught the scenery passing at the projection's depth (~554): wall
+                                                   * pieces and boards jumped sideways (Jerez's start: a piece of the sponsor wall gone, flicker at the sides) */
     .list_hook = gp_list_hook,
     .wide_text_wrap_fn = gp_wide_text_wrap,       /* 16:9: the title's checkered bands into the sides */                    /* widescreen: the race HUD out to the edges */
     .vp_sticky_win = 1,                           /* the tachometer needle kept in its window (s23_game.h) */

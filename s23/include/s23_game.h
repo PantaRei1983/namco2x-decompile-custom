@@ -177,6 +177,10 @@ typedef struct {
                                                    * Hor+ (more world at the sides), never stretched */
     int no_depth;                                 /* 1 = Display > Depth "exact" is not offered and stays off (Panic Park: the game orders its pictures itself --
                                                    * the title letters, the Panic King scores, the RULE pictures -- and exact depth undid it) */
+    int sort_clip;                                /* 1 = a polygon's depth key (min / max / middle of its corners) is taken from the part INSIDE the view --
+                                                   * clipped to the viewport (widescreen: the wide picture) in screen space -- not from corners far off screen.
+                                                   * 500 GP: a wall face reaching from beside the camera kept its near corner's key and covered the board on
+                                                   * the wall (Jerez's grid, the namco board cut at the bottom left). $S23_SORTCLIP=0/1 for tests */
     int depth_default;                            /* Display > Depth when tc2.cfg has no choice yet: 1 = "exact" (Time Crisis 2), 0 = the arcade's order.
                                                    * Crisis Zone 0: with "exact" its hotel scene (frame 2280) loses the sky (the background colour shows where
                                                    * coverage proves the sky polygons drawn) and gains black bands top and bottom -- cause not found yet (NOT
