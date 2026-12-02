@@ -247,46 +247,44 @@ static int gp_over_text_entry(const void *ev) { const s23_render_entry *e = ev; 
 
 static void gp_vblank(void) { gp_controls_frame(); }   /* once a frame, at the vertical blank: what the recording keeps (s23_game.rec_analog) */
 
-/* ---- DRAW DISTANCE (Options > Draw distance; a deliberate change, "Original" = the arcade) ---------------------------------------
+/* ---- WIDE SIDES (500GP Display Options > Wide sides; a deliberate change, "off" = the arcade) -----------------------------------
  * FUN_80072614 picks the trackside scenery to draw each frame (the 2026-12-02 study, frames 9140-9160 of the user's Jerez race):
- *   - the course position (gp-0x5EE0 / 32, 0..0xAF) chooses a PRE-MADE list of objects (table gp-0x57F0: halfword indices, -1 ends) --
- *     how far ahead the scenery reaches is that list, there is no distance test;
+ *   - the course position (gp-0x5EE0 / 32, 0..0xAF) chooses a PRE-MADE list of objects (table gp-0x57F0: halfword indices, -1 ends);
  *   - each object (gp-0x57EC + 12 * index: +2 its model, +4 / +8 its x / z) is kept if it lies inside a WEDGE: the camera's heading
  *     (0x8020C22E, + gp-0x56C8) +- half the field of view (gp-0x69E0 degrees), the apex moved back by gp-0x76D0 / sin(half) so an
  *     object near an edge is not lost -- the two edge normals from the table at *(0xA8600000), sin / cos from *(0xA8600004);
  *   - the kept models go to 0x8016B600 (512 halfwords to 0x8016BA00), the count to gp-0x6168; FUN_8007258C draws them.
  * The wedge is the 4:3 picture's, so in widescreen the objects at the sides came on only once inside the 4:3 view (the user: "pop-up
- * at the 16:9 edges"). This copy, when on: the wedge as wide as the picture (+ a margin), and the lists of the course positions
- * around this one added (no repeats), so the scenery ahead comes on earlier. Off = the lifted function itself, untouched. */
+ * at the 16:9 edges"). On: the host's copy with the wedge as wide as the picture (+ 3 degrees). Off = the lifted function itself.
+ * TRIED AND DROPPED (2026-12-03): a longer draw distance by adding the lists of the course positions around this one. The lists are
+ * not "what is near": each position's list holds the objects (and the detail versions) meant to be seen FROM there -- borrowed ones
+ * stacked a second version of the kerbs (z-fighting) and drew Paul Ricard's finish-line stand as huge grey planes over the attract
+ * mode's ranking (the user's video). */
 #include "lift_rt.h"
 #include "eng_cfg.h"
 void L_80072614_at(uint32_t pc);
 void rr_jump(uint32_t t, uint32_t at);
-static int gp_wide = -1, gp_ahead = -1;                       /* Options: Wide sides 0 / 1; Draw distance 0 original, 1 far, 2 farther, 3 maximum */
+static int gp_wide = -1;                                      /* 500GP Display Options: Wide sides 0 / 1 */
 static void gp_draw_load(void)
 {
     if (gp_wide >= 0) return;
-    gp_wide = eng_cfg_int("wide_sides", -1); gp_ahead = eng_cfg_int("draw_ahead", -1);
-    const int old = eng_cfg_int("draw_distance", -1);              /* the first version's one setting: 0 original, 1 wide sides, 2-4 far .. maximum */
-    if (gp_wide < 0) gp_wide = old >= 0 ? old >= 1 : 1;
-    if (gp_ahead < 0) gp_ahead = old >= 2 ? old - 1 : 0;
-    const char *e = getenv("GP_WIDE"); if (e) gp_wide = atoi(e) != 0;     /* tests */
-    e = getenv("GP_AHEAD"); if (e) gp_ahead = atoi(e);
-    gp_wide = gp_wide != 0; if (gp_ahead < 0 || gp_ahead > 3) gp_ahead = 0;
+    gp_wide = eng_cfg_int("wide_sides", -1);
+    if (gp_wide < 0) { const int old = eng_cfg_int("draw_distance", -1); gp_wide = old >= 0 ? old >= 1 : 1; }   /* (the first version's setting) */
+    const char *e = getenv("GP_WIDE"); if (e) gp_wide = atoi(e);    /* tests */
+    gp_wide = gp_wide != 0;
 }
 static float gp_f32(uint32_t a) { const uint32_t v = rr_read(a, 4); float f; memcpy(&f, &v, 4); return f; }
 static inline int32_t gp_s16(uint32_t v) { return (int16_t)(uint16_t)v; }
-static int gp_cull_native(int wide, int ahead, uint16_t *out, int cap)   /* -> the count; out = the models (0, 0: the arcade's exact rule) */
+static int gp_cull_native(int wide, uint16_t *out, int cap)   /* -> the count; out = the models (wide 0: the arcade's exact rule) */
 {
     const uint32_t gp = (uint32_t)RG8(0xE0);
     const uint32_t sct = rr_read(0xA8600004u, 4), nrm = rr_read(0xA8600000u, 4);   /* sin / cos pairs (8 bytes), edge normals (2 halfwords) */
     const float fov = gp_f32(gp - 0x69E0);
     uint32_t half = (uint32_t)(int32_t)(fov * 4096.f / 45.f);                         /* half the view, 65536 = a turn */
-    const int extra = ahead == 1 ? 2 : ahead == 2 ? 4 : ahead == 3 ? 8 : 0;   /* the course positions added each way */
     if (wide) {                                                  /* the wedge as wide as the picture, + a margin */
         int s23_gl_wide(void); const int ex = s23_gl_wide();
         const double h = (double)(half & 0xFFFF) * 6.283185307179586 / 65536.0;
-        double w = atan(tan(h) * (320.0 + ex) / 320.0) + (extra ? 0.10 : 0.05);  /* (+3 / +6 degrees) */
+        double w = atan(tan(h) * (320.0 + ex) / 320.0) + 0.05;  /* (+3 degrees) */
         if (w > 1.45) w = 1.45;
         half = (uint32_t)(w * 65536.0 / 6.283185307179586);
     }
@@ -306,41 +304,35 @@ static int gp_cull_native(int wide, int ahead, uint16_t *out, int cap)   /* -> t
         else if (gp_s16(rr_read(gp - 0x59FC, 2)) < 0) seg16 = 0xAF;
     }
     const uint32_t lists = rr_read(gp - 0x57F0, 4), objs = rr_read(gp - 0x57EC, 4);
-    static uint8_t seen[65536 / 8]; if (extra) memset(seen, 0, sizeof seen);
     int n = 0;
-    for (int k = 0; k <= 2 * extra; k++) {                       /* this position first, then +1, -1, +2, -2 ... */
-        int s = gp_s16(seg16);
-        if (k) { const int d = (k + 1) / 2 * (k & 1 ? 1 : -1); if (s < 0 || s > 0xAF) break; s = ((s + d) % 0xB0 + 0xB0) % 0xB0; }
-        uint32_t lp = rr_read(lists + (uint32_t)(s * 4), 4);
-        for (int guard = 0; guard < 4096; guard++, lp += 2) {
-            const int32_t idx = gp_s16(rr_read(lp, 2)); if (idx == -1) break;
-            const uint32_t o = objs + (uint32_t)(idx * 12);
-            int32_t dx = (int32_t)rr_read(o + 4, 4) - ax; if (dx < 0) dx += 0xFF; dx >>= 8;
-            int32_t dz = (int32_t)rr_read(o + 8, 4) - az; if (dz < 0) dz += 0xFF; dz >>= 8;
-            if ((int32_t)((uint32_t)dx * (uint32_t)n1x + (uint32_t)dz * (uint32_t)n1z) <= 0) continue;
-            if ((int32_t)((uint32_t)dx * (uint32_t)n2x + (uint32_t)dz * (uint32_t)n2z) >= 0) continue;
-            if (extra) { if (seen[idx >> 3 & 0x1FFF] & (1 << (idx & 7))) continue; seen[idx >> 3 & 0x1FFF] |= (uint8_t)(1 << (idx & 7)); }
-            if (n < cap) out[n++] = (uint16_t)rr_read(o + 2, 2);
-        }
-        rr_budget -= 40;
+    uint32_t lp = rr_read(lists + (uint32_t)(gp_s16(seg16) * 4), 4);
+    for (int guard = 0; guard < 4096; guard++, lp += 2) {
+        const int32_t idx = gp_s16(rr_read(lp, 2)); if (idx == -1) break;
+        const uint32_t o = objs + (uint32_t)(idx * 12);
+        int32_t dx = (int32_t)rr_read(o + 4, 4) - ax; if (dx < 0) dx += 0xFF; dx >>= 8;
+        int32_t dz = (int32_t)rr_read(o + 8, 4) - az; if (dz < 0) dz += 0xFF; dz >>= 8;
+        if ((int32_t)((uint32_t)dx * (uint32_t)n1x + (uint32_t)dz * (uint32_t)n1z) <= 0) continue;
+        if ((int32_t)((uint32_t)dx * (uint32_t)n2x + (uint32_t)dz * (uint32_t)n2z) >= 0) continue;
+        if (n < cap) out[n++] = (uint16_t)rr_read(o + 2, 2);
     }
+    rr_budget -= 40;
     return n;
 }
 void gp_cull_hook(void)
 {
     gp_draw_load();
     static int chk = -1; if (chk < 0) chk = getenv("GP_CULL_CHECK") != NULL;   /* test: the copy at "Original" against the lifted function */
-    if ((!gp_wide && !gp_ahead) || chk) {
+    if (!gp_wide || chk) {
         L_80072614_at(0x80072614U);
-        if (chk) { const uint32_t gp = (uint32_t)RG8(0xE0); uint16_t m[512]; const int n = gp_cull_native(0, 0, m, 512), n0 = gp_s16(rr_read(gp - 0x6168, 2));
+        if (chk) { const uint32_t gp = (uint32_t)RG8(0xE0); uint16_t m[512]; const int n = gp_cull_native(0, m, 512), n0 = gp_s16(rr_read(gp - 0x6168, 2));
             int same = n == n0; for (int i = 0; same && i < n; i++) same = m[i] == (uint16_t)rr_read(0x8016B600u + 2u * (uint32_t)i, 2);
             extern uint32_t rr_frame; static int said; if (!same && said++ < 20) fprintf(stderr, "[CULL] f%u differs: copy %d, lifted %d\n", rr_frame, n, n0);
             static unsigned ok; if (same && (++ok % 600) == 0) fprintf(stderr, "[CULL] %u calls equal\n", ok); }
         return;
     }
-    uint16_t m[511]; const int n = gp_cull_native(gp_wide, gp_ahead, m, 511);
+    uint16_t m[511]; const int n = gp_cull_native(1, m, 511);
     { static int lg = -1; static int mx; if (lg < 0) lg = getenv("GP_CULL_LOG") != NULL; extern uint32_t rr_frame;   /* test: the counts */
-      if (lg && rr_frame % 300 == 0) fprintf(stderr, "[CULL] f%u wide %d ahead %d: %d objects\n", rr_frame, gp_wide, gp_ahead, n); (void)mx; }
+      if (lg && rr_frame % 300 == 0) fprintf(stderr, "[CULL] f%u: %d objects\n", rr_frame, n); (void)mx; }
     const uint32_t gp = (uint32_t)RG8(0xE0);
     for (int i = 0; i < n; i++) rr_write(0x8016B600u + 2u * (uint32_t)i, 2, m[i]);
     rr_write(gp - 0x6168, 2, (uint32_t)n);
@@ -349,30 +341,21 @@ void gp_cull_hook(void)
     if (rr_return(t)) return;
     rr_jump(t, 0x80072848U);
 }
-static int gp_opt_rows(void) { return 2; }
+static int gp_opt_rows(void) { return 1; }
 static void gp_opt_text(int row, char *l, size_t ln, char *v, size_t vn)
 {
-    static const char *ahead[4] = { "original (the arcade)", "far", "farther", "maximum" };
-    gp_draw_load();
-    if (row == 0) { snprintf(l, ln, "Wide sides"); snprintf(v, vn, "%s", gp_wide ? "on (the scenery at the widescreen edges)" : "off (the arcade's 4:3 view)"); return; }
-    snprintf(l, ln, "Draw distance"); snprintf(v, vn, "%s", ahead[gp_ahead]);
+    (void)row; gp_draw_load();
+    snprintf(l, ln, "Wide sides"); snprintf(v, vn, "%s", gp_wide ? "on: scenery across the whole widescreen" : "off: the arcade's 4:3 view");
 }
-static void gp_opt_change(int row, int dir)
-{
-    gp_draw_load();
-    if (row == 0) { gp_wide = !gp_wide; eng_cfg_set_int("wide_sides", gp_wide); return; }
-    int a = gp_ahead + (dir < 0 ? -1 : 1); if (a < 0) a = 3; if (a > 3) a = 0;
-    gp_ahead = a; eng_cfg_set_int("draw_ahead", a);
-}
+static void gp_opt_change(int row, int dir) { (void)row; (void)dir; gp_draw_load(); gp_wide = !gp_wide; eng_cfg_set_int("wide_sides", gp_wide); }
 static void gp_opt_notes(void (*line)(const char *, ...))
 {
-    line("Wide sides: the trackside scenery across the whole widescreen");
-    line("picture (off: only inside the 4:3 view, as the arcade -- objects");
-    line("pop in at the 16:9 edges). Draw distance: the scenery further");
-    line("ahead comes on earlier (more polygons). Both applied at once.");
+    line("Wide sides: the trackside scenery is drawn across the whole widescreen");
+    line("picture. Off = as the arcade, which keeps only what lies inside the 4:3");
+    line("view: in widescreen, objects pop in at the side edges. Applied at once.");
 }
 #include "eng_ui.h"
-static const eng_ui_page gp_opt_page = { "Options", 520, 150, 26, gp_opt_rows, NULL, NULL, gp_opt_text, gp_opt_change, gp_opt_notes };
+static const eng_ui_page gp_opt_page = { "500GP Display Options", 620, 130, 26, gp_opt_rows, NULL, NULL, gp_opt_text, gp_opt_change, gp_opt_notes };
 static void gp_menu_pages(void) { eng_ui_add_page(&gp_opt_page); }
 static uint16_t gp_analog(int ch)
 {
@@ -439,7 +422,7 @@ const s23_game_t s23_game = {
                                                    * (gp_list_hook); the generic move caught the scenery passing at the projection's depth (~554): wall
                                                    * pieces and boards jumped sideways (Jerez's start: a piece of the sponsor wall gone, flicker at the sides) */
     .list_hook = gp_list_hook,
-    .menu_pages = gp_menu_pages,                  /* Options: Draw distance (gp_cull_hook) */
+    .menu_pages = gp_menu_pages,                  /* 500GP Display Options: Wide sides (gp_cull_hook) */
     .wide_text_wrap_fn = gp_wide_text_wrap,       /* 16:9: the title's checkered bands into the sides */                    /* widescreen: the race HUD out to the edges */
     .vp_sticky_win = 1,                           /* the tachometer needle kept in its window (s23_game.h) */
     .uv_clamp = 1,                                /* GPU: no stray texel along the sky pieces' edges (s23_game.h) */
