@@ -46,7 +46,8 @@
     GLFN(PFNGLGENFRAMEBUFFERSPROC, glGenFramebuffers) GLFN(PFNGLBINDFRAMEBUFFERPROC, glBindFramebuffer) \
     GLFN(PFNGLFRAMEBUFFERTEXTURE2DPROC, glFramebufferTexture2D) GLFN(PFNGLCHECKFRAMEBUFFERSTATUSPROC, glCheckFramebufferStatus) \
     GLFN(PFNGLACTIVETEXTUREPROC, glActiveTexture) GLFN(PFNGLBLENDEQUATIONSEPARATEPROC, glBlendEquationSeparate) \
-    GLFN(PFNGLBLENDFUNCSEPARATEPROC, glBlendFuncSeparate) GLFN(PFNGLUNIFORM1FPROC, glUniform1f) GLFN(PFNGLBLENDEQUATIONPROC, glBlendEquation)
+    GLFN(PFNGLBLENDFUNCSEPARATEPROC, glBlendFuncSeparate) GLFN(PFNGLUNIFORM1FPROC, glUniform1f) GLFN(PFNGLBLENDEQUATIONPROC, glBlendEquation) \
+    GLFN(PFNGLUNIFORM4IVPROC, glUniform4iv) GLFN(PFNGLUNIFORM1IVPROC, glUniform1iv)
 GLFNS
 #undef GLFN
 static int load_fns(void)
@@ -75,7 +76,7 @@ static const char *fs_poly =
     "uniform sampler2D t_fog; uniform int u_fog, u_seam;\n"
     "in vec3 v_uvs; flat in vec4 v_par; flat in vec4 v_clip; flat in vec2 v_ext; flat in vec4 v_uvb;\n"
     "uint b8(vec4 t, int c) { return uint(t[c] * 255.0 + 0.5); }\n"
-    "uniform int u_filt, u_aniso, u_shmax;\n"                                   /* the optional 3D texture filter for polygons without the no-filter flag (1024): 1 bilinear, 2 trilinear-like (u_aniso 0) or anisotropic (u_aniso = 2..16), 3 sharp bilinear, 4 sharp trilinear */
+    "uniform int u_filt, u_aniso, u_shmax, u_uvclamp;\n"                                   /* the optional 3D texture filter for polygons without the no-filter flag (1024): 1 bilinear, 2 trilinear-like (u_aniso 0) or anisotropic (u_aniso = 2..16), 3 sharp bilinear, 4 sharp trilinear */
     "uint tex_pen(uint tx, uint ty) {\n"                               /* the pen at texel (tx, ty): tile map, its flips, the texture ROM -- ty already holds the polygon's tbase */
     "  uint id = ((tx >> 4u) & 0xFFu) | ((ty << 4u) & 0x1FFF00u);\n"
     "  vec4 m = texelFetch(t_map, ivec2(int(id & 2047u), int(id >> 11u)), 0);\n"
@@ -112,6 +113,7 @@ static const char *fs_poly =
     "  if (px.x < int(v_clip.x) || px.x >= int(v_clip.z) || px.y < int(v_clip.y) || px.y >= int(v_clip.w)) discard;\n"
     "  int fl = int(v_par.w);\n"
     "  uint tx = uint(int(v_uvs.x)), ty = uint(int(v_uvs.y));\n"
+    "  if (u_uvclamp != 0) { tx = uint(clamp(int(floor(v_uvs.x)), int(v_uvb.x), int(v_uvb.z))); ty = uint(clamp(int(floor(v_uvs.y)), int(v_uvb.y), int(v_uvb.w))); }\n"   /* (s23_game.uv_clamp) */
     "  if ((fl & 1) != 0) {\n"                                            /* the stencil: a 0 bit in the C412 SRAM hides the pixel */
     "    uint offs = ((ty << 6u) | (tx >> 4u)) & 0x1FFFFu;\n"
     "    vec4 s = texelFetch(t_sten, ivec2(int(offs & 511u), int(offs >> 9u)), 0);\n"
@@ -206,7 +208,7 @@ static const char *fs_text =
     "uniform sampler2D t_mix, t_pal, t_prio, t_band, t_wrap;\n"
     "uniform int u_ex, u_scale, u_h, u_pass, u_fade, u_ff, u_alpha, u_amask, u_c12, u_c13;\n"
     "uniform ivec3 u_fcol;\n"
-    "uniform int u_nts, u_td0, u_td1; uniform ivec4 u_ts0, u_ts1;\n"   /* text-layer shifts (widescreen HUD): rect x0,y0,x1,y1 moved by td */
+    "uniform int u_nts; uniform int u_td[4]; uniform ivec4 u_ts[4];\n"   /* text-layer shifts (widescreen HUD): rect x0,y0,x1,y1 moved by td (up to 4) */
     "bool in_ts(ivec2 p, ivec4 r) { return p.x >= r.x && p.x < r.z && p.y >= r.y && p.y < r.w; }\n"
     "uniform int u_nst; uniform ivec4 u_st0, u_st1;\n"   /* stretch bands (widescreen HUD): rows y0..y1, the part left of L to the left
                                                           * edge, right of R to the right edge, L..R stretched between (Crisis Zone's bars) */
@@ -217,9 +219,9 @@ static const char *fs_text =
     "  if (u_nst > 0 && px.y >= u_st0.x && px.y < u_st0.y) px.x = st_x(px.x, u_st0);\n"
     "  else if (u_nst > 1 && px.y >= u_st1.x && px.y < u_st1.y) px.x = st_x(px.x, u_st1);\n"
     "  if (u_nts > 0) {\n"
-    "    ivec2 a = ivec2(px.x - u_td0, px.y), b = ivec2(px.x - u_td1, px.y);\n"
-    "    if (in_ts(a, u_ts0)) px = a; else if (u_nts > 1 && in_ts(b, u_ts1)) px = b;\n"
-    "    else if (in_ts(px, u_ts0) || (u_nts > 1 && in_ts(px, u_ts1))) discard;\n"   /* (moved away from here) */
+    "    int hit = -1; bool away = false;\n"
+    "    for (int i = 0; i < 4; i++) if (i < u_nts) { if (hit < 0 && in_ts(ivec2(px.x - u_td[i], px.y), u_ts[i])) hit = i; if (in_ts(px, u_ts[i])) away = true; }\n"
+    "    if (hit >= 0) px.x -= u_td[hit]; else if (away) discard;\n"   /* (moved away from here) */
     "  }\n"
     "  uint mv;\n"
     "  if (px.x < 0 || px.x >= 640) {\n"                                  /* (s23_game.wide_text_wrap) the row repeats its edge period */
@@ -369,10 +371,10 @@ int s23_gl_init(void)
     if (!(prog_poly = program(vs_poly, fs_poly)) || !(prog_text = program(vs_text, fs_text)) || !(prog_gamma = program(vs_text, fs_gamma))) return 0;
     ug[0] = p_glGetUniformLocation(prog_gamma, "t_src"); ug[1] = p_glGetUniformLocation(prog_gamma, "t_lut");
     static const char *pn[] = { "t_rom", "t_map", "t_pal", "t_sten", "u_scale", "u_h", "u_prio", "u_pfade", "u_ff", "u_alpha", "u_alpha_pen", "u_pcol", "u_fcol", "u_ex",
-                                "t_near", "t_nearz", "u_near", "u_depth", "u_keep", "t_photo", "u_photo", "t_fog", "u_fog", "u_fogc", "u_seam", "u_filt", "u_aniso", "u_shmax" };   /* (the fog: the author's 0.10, after ours) */
-    for (int i = 0; i < 28; i++) up[i] = p_glGetUniformLocation(prog_poly, pn[i]);
+                                "t_near", "t_nearz", "u_near", "u_depth", "u_keep", "t_photo", "u_photo", "t_fog", "u_fog", "u_fogc", "u_seam", "u_filt", "u_aniso", "u_shmax", "u_uvclamp" };   /* (the fog: the author's 0.10, after ours) */
+    for (int i = 0; i < 29; i++) up[i] = p_glGetUniformLocation(prog_poly, pn[i]);
     static const char *tn[] = { "t_mix", "t_pal", "t_prio", "u_scale", "u_h", "u_pass", "u_fade", "u_ff", "u_alpha", "u_amask", "u_c12", "u_c13", "u_fcol", "u_ex", "t_band",
-                                "u_nts", "u_ts0", "u_ts1", "u_td0", "u_td1", "u_nst", "u_st0", "u_st1", "t_wrap" };
+                                "u_nts", "u_ts", "u_td", "u_unused18", "u_unused19", "u_nst", "u_st0", "u_st1", "t_wrap" };
     for (int i = 0; i < 24; i++) ut[i] = p_glGetUniformLocation(prog_text, tn[i]);
 
     const uint8_t *texrom; const uint32_t *tm; const uint8_t *tattr;
@@ -643,10 +645,10 @@ static void text_pass(const s23_built *b, int pass)
     p_glUniform1i(ut[6], (C4(0x1A) & 2) && C4(0x19)); p_glUniform1i(ut[7], 0xFF - C4(0x19));
     p_glUniform1i(ut[8], 0xFF - C4(0x15)); p_glUniform1i(ut[9], C4(0x14)); p_glUniform1i(ut[10], s23_game.text_no_range ? 0x100 : C4(0x12)); p_glUniform1i(ut[11], C4(0x13));
     p_glUniform3i(ut[12], C4(0x16), C4(0x17), C4(0x18)); p_glUniform1i(ut[13], ex); p_glUniform1i(ut[14], 3);
-    { const s23_render_list *l = &fs->list; const int n = ex > 0 ? (l->ntshift < 2 ? l->ntshift : 2) : 0;   /* the text-layer shifts */
+    { const s23_render_list *l = &fs->list; const int n = ex > 0 ? (l->ntshift < 4 ? l->ntshift : 4) : 0;   /* the text-layer shifts */
       p_glUniform1i(ut[15], n);
-      if (n > 0) { p_glUniform4i(ut[16], l->tshift[0][0], l->tshift[0][1], l->tshift[0][2], l->tshift[0][3]); p_glUniform1i(ut[18], l->tshift[0][4]); }
-      if (n > 1) { p_glUniform4i(ut[17], l->tshift[1][0], l->tshift[1][1], l->tshift[1][2], l->tshift[1][3]); p_glUniform1i(ut[19], l->tshift[1][4]); }
+      if (n > 0) { GLint r[16], d[4]; for (int i = 0; i < n; i++) { for (int j = 0; j < 4; j++) r[4 * i + j] = l->tshift[i][j]; d[i] = l->tshift[i][4]; }
+                   p_glUniform4iv(ut[16], n, r); p_glUniform1iv(ut[17], n, d); }
       const int ns = ex > 0 ? (l->ntstretch < 2 ? l->ntstretch : 2) : 0;   /* the stretch bands */
       p_glUniform1i(ut[20], ns);
       if (ns > 0) p_glUniform4i(ut[21], l->tstretch[0][0], l->tstretch[0][1], l->tstretch[0][2], l->tstretch[0][3]);
@@ -722,6 +724,7 @@ unsigned s23_gl_draw(const s23_built *b)
             photo_gen_up = s23_photo_gen; bind_tex(6, t_photo); glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, S23_PHOTO_W, 256, GL_BGRA, GL_UNSIGNED_BYTE, s23_photo_tex); }
         bind_tex(6, t_photo); p_glUniform1i(up[19], 6); p_glUniform1i(up[20], s23_game.photo_page);
         p_glUniform1i(up[24], seam); p_glUniform1i(up[27], s23_game.shade_full ? 255 : 63);   /* (s23_game.h shade_full) */
+        p_glUniform1i(up[28], s23_game.uv_clamp);
         { static int ef = -2, ea = -2;
           if (ef == -2) { const char *e = getenv("S23_TEX_FILTER"); ef = e && *e ? atoi(e) : -1; if (ef > 4) ef = 4; }       /* S23_TEX_FILTER=0|1|2|3|4 (2 trilinear, 3 sharp bilinear, 4 sharp trilinear), S23_TEX_ANISO=0|2|4|8|16 win for a run */
           if (ea == -2) { const char *e = getenv("S23_TEX_ANISO"); ea = e && *e ? atoi(e) : -1; }

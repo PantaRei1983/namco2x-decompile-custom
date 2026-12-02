@@ -140,14 +140,66 @@ static void gp_controls_frame(void)
     ctl_brake = (uint16_t)(pad_lt ? b : toward(ctl_brake, b, step));
     s23_analog_in[0] = ctl_throttle; s23_analog_in[1] = ctl_brake; s23_analog_in[2] = ctl_bank;
 }
-/* the ranking page's circuit picture (models 1683 Jerez, 1684 Paul Ricard, 1685 Suzuka): over the text layer, inside the box the
- * text layer draws round it -- under the redrawn text the box's dark fill hid it (the arcade footage shows the picture) */
-static int gp_over_text(int model) { return model >= 1683 && model <= 1685; }
+/* WIDESCREEN: the race HUD (text layer) out to the edges, as the user marked on his 16:9 screenshots -- POSITION / COURSE RECORD (top left)
+ * and the TOP5 panel left, TIME / LAPTIME (top right) right, the rival bar along the bottom (it starts at the 4:3 left edge) left. The course
+ * map, LAP, the messages, the speedometer and the tachometer stay. In the race only: the tachometer needle (model 1808) is in the list */
+#include "../../s23/src/s23_c435.h"
+#define GP_TAG_GRADE 0x6E5A0001u                  /* (gp_over_text_entry) */
+static void gp_list_hook(void *lv)
+{
+    s23_render_list *l = (s23_render_list *)lv;
+    for (int i = 0; i < l->count; i++) if (l->e[i].type == S23_RE_MODEL && l->e[i].model == 1672)   /* the grade letter (gp_over_text_entry) */
+        for (int j = 0; j < l->count; j++) { s23_render_entry *e = &l->e[j];
+            if (j != i && e->type == S23_RE_MODEL && e->v[0] == l->e[i].v[0] && e->v[1] == l->e[i].v[1] && e->v[2] == l->e[i].v[2]) e->tag = GP_TAG_GRADE; }
+    int s23_gl_wide(void); extern int g_eng_hud_edges_on; const int ex = s23_gl_wide();
+    if (ex <= 0 || !g_eng_hud_edges_on) return;
+    int race = 0;
+    for (int i = 0; i < l->count && !race; i++) if (l->e[i].type == S23_RE_MODEL && l->e[i].model == 1808) race = 1;
+    if (!race) return;
+    static const int16_t sh[4][4] = {
+        { 0, 0, 204, 126 },                            /* POSITION, COURSE RECORD (x 0-192, y 27-116) */
+        { 436, 0, 640, 126 },                          /* TIME, LAPTIME (x 448-640) */
+        { 0, 126, 172, 380 },                          /* TOP5 (x 0-160, y 132-368) */
+        { 0, 394, 476, 480 } };                        /* the rival bar (x 0-467, y 397-479) */
+    static const int dir[4] = { -1, 1, -1, -1 };
+    for (int i = 0; i < 4; i++) { memcpy(l->tshift[i], sh[i], sizeof sh[i]); l->tshift[i][4] = (int16_t)(dir[i] * ex); }
+    l->ntshift = 4;
+}
 
+/* over the text layer:
+ * - the ranking page's circuit picture (models 1683 Jerez, 1684 Paul Ricard, 1685 Suzuka), inside the box the text layer draws round it --
+ *   under the redrawn text the box's dark fill hid it (the arcade footage shows the picture);
+ */
+static int gp_over_text(int model) { return model >= 1683 && model <= 1685; }
+/* - the RESULT page's grade letter: the stylised checkered flag behind it is text layer, and redrawn over the letter it showed the letter
+ *   only through its holes (the user: the letter goes in front). The letter spins in through a run of models (1630, 1634 ... in our
+ *   time-over run); what marks it is its spot, the one of model 1672 (a flat piece there) -- the list hook tags the entries sharing it */
+static int gp_over_text_entry(const void *ev) { const s23_render_entry *e = ev; return e->tag == GP_TAG_GRADE; }
+
+/* WIDESCREEN, the game's own cull: the scenery is culled by its bearing from the camera, |angle| < the view's half-angle -- a float at gp - 0x602C
+ * (0x80147DC4) in 0x10000-a-turn units, 5438.6 = 29.88 deg, written by its projection set-up (0x800975C4, only when the view changes) and read
+ * only by the three bearing tests (0x80095FA0, 0x800965CC, 0x80097294; the projection itself keeps the sine / cosine it took then). In a
+ * widescreen picture the sides showed scenery popping in and out (the user); the limit moves out by what the half-view gained (Hor+), the
+ * game's own value back in 4:3 */
+#include <math.h>
+#include "lift_rt.h"
+#include "../../engine/wide_cull.h"
+static void gp_wide_cull(void)
+{
+    static float orig, written = -1.f;
+    uint8_t *m = s23_ram + 0x147DC4;
+    uint32_t w = (uint32_t)m[0] << 24 | (uint32_t)m[1] << 16 | (uint32_t)m[2] << 8 | m[3]; float cur; memcpy(&cur, &w, 4);
+    if (cur != written) orig = cur;                        /* the game's own (new) value */
+    if (!(orig > 1000.f && orig < 16384.f)) return;        /* not set up yet / not a view angle */
+    int s23_gl_wide(void); const int ex = s23_gl_wide();
+    const float want = ex > 0 ? (float)eng_wide_cull((uint32_t)(orig + 0.5f), orig * 360.0 / 65536.0, (320.0 + ex) / 320.0) : orig;
+    if (want != cur) { memcpy(&w, &want, 4); m[0] = (uint8_t)(w >> 24); m[1] = (uint8_t)(w >> 16); m[2] = (uint8_t)(w >> 8); m[3] = (uint8_t)w; }
+    written = want;
+}
 static uint16_t gp_analog(int ch)
 {
     static uint32_t last = ~0u;
-    if (rr_frame != last) { last = rr_frame; gp_controls_frame(); }   /* once a frame, so a replay repeats it */
+    if (rr_frame != last) { last = rr_frame; gp_controls_frame(); gp_wide_cull(); }   /* once a frame, so a replay repeats it */
     const uint16_t v = (ch & 7) <= 2 ? s23_analog_in[ch & 7] : 0x8000;
     return (uint16_t)((v & 0xFFC0) >> 6);
 }
@@ -198,10 +250,14 @@ const s23_game_t s23_game = {
     .zips = zips, .nzips = (int)(sizeof zips / sizeof zips[0]), .chips = chips, .nchips = (int)(sizeof chips / sizeof chips[0]),
     .super23 = 1, .io_asca3 = 1, .asca_in = gp_asca_in, .input = &gp_input,
     .cz_fog = 1,                                  /* the C404 fog (the attract film's blue haze over the road) */
-    .over_text = gp_over_text,                    /* the ranking's circuit picture */
+    .over_text = gp_over_text, .over_text_entry = gp_over_text_entry,                    /* the ranking's circuit picture */
     .direct_cmode1_over_text = 1,                 /* the title's (c) line, namco logo and CREDIT over the checkered band (s23_game.h) */
     .vp_win_scene = 64,                           /* the scene sent into the Solo / ADVICE icon window: full view (s23_game.h) */
     .direct_uv_edge = 1,                          /* the title's (c) line and logo without the next texel along their edges (s23_game.h) */
+    .cmode_shift29 = 1,                           /* the trackside jumbotrons in colour (MT 09461, s23_game.h) */
+    .list_hook = gp_list_hook,                    /* widescreen: the race HUD out to the edges */
+    .vp_sticky_win = 1,                           /* the tachometer needle kept in its window (s23_game.h) */
+    .uv_clamp = 1,                                /* GPU: no stray texel along the sky pieces' edges (s23_game.h) */
     .clock = 169344000u,                          /* BUSCLOCK * 5 (MAME ss23) */
     .px_num = 200, .px_den = 1323,                /* 25.6 MHz / 169.344 MHz */
     .sub_div = 10,                                /* 16.9344 MHz */

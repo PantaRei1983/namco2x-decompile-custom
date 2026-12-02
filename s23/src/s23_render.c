@@ -297,7 +297,7 @@ static void render_model(const s23_render_entry *e)
     while (adr + offs < ptrom_limit && adr2 + offs < ptrom_limit && GNPOLY < MAX_POLYS) {
         pvert pv[16];
         const uint32_t type = data[offs++], h = data[offs++];
-        const int cmode = (int)((type & 0x70000000u) >> 28);
+        const int cmode = (int)((type & 0x70000000u) >> (s23_game.cmode_shift29 ? 29 : 28));   /* (s23_game.h: 500 GP's jumbotrons) */
         const int tbase = (int)(((type & 0x0F000000u) >> 24) << 12 | (type >> 31) << 16);
         const int color = (int)((h >> 24) & 0x7F), lmode = (int)((type >> 19) & 3), ne = (int)((type >> 8) & 15), stencil = (int)((h >> 11) & 1);
         uint32_t polyshift = 0;
@@ -375,9 +375,13 @@ static void render_model(const s23_render_entry *e)
         p->blend = (int)((h >> 10) & 1);                    /* known before finish() (the S23_XYCULL_BLEND test); effects() sets it again */
         if (p->n >= 3 && finish(p, e, (int)((h & 0x300) >> 8), polyshift, 17, 0x1FFFF, 0xFFFC0000u)) {
             p->stencil = stencil; p->cmode = cmode; p->tbase = tbase; p->color_base = color << 8; p->boost = 0;
+            { static int lg = -1; static uint8_t seen[0x8000]; if (lg < 0) lg = getenv("S23_CMODELOG") != NULL;   /* debug: each model's first colour mode >= 2 */
+              if (lg && cmode >= 2 && e->model >= 0 && e->model < 0x8000 && !(seen[e->model] & (1 << (cmode & 7)))) { seen[e->model] |= (uint8_t)(1 << (cmode & 7));
+                  fprintf(stderr, "[CMODE] f%u model %d cmode %d tbase %05X color %02X type %08X\n", rr_frame, e->model, cmode, tbase, color, type); } }
             effects(p, color, (int)((type >> 21) & 1), (int)h, (int)((h >> 31) & 1));
             if (s23_game.alpha_entry && !s23_game.alpha_entry(e)) p->alpha_enabled = 0;   /* the game's own: no polygon alpha here */
             if (s23_game.over_text && s23_game.over_text(e->model)) p->prioverchar = 7;   /* the game's own: over the text layer */
+            if (s23_game.over_text_entry && s23_game.over_text_entry(e)) p->prioverchar = 7;
             if (s23_game.cmode1_over_text && (cmode & 7) == 1) p->prioverchar = 7;   /* MAME render_direct_poly's rule, for models (s23_game.h) */
             p->solid = 0;
             if (s23_game.poly_solid) { uint32_t rgb = 0; const int m = s23_game.poly_solid(e, tbase, ru0, rv0, ru1, rv1, &rgb);   /* (s23_game.h) */
@@ -1285,6 +1289,8 @@ void s23_render_frame_end(void)
       if (at == -2) { const char *e = getenv("S23_C404RAM"); at = e ? atol(e) : -1; }
       if (at > 0 && (long)fn == at) { FILE *f = fopen("work/c404ram.bin", "wb"); if (f) { fwrite(c4, 1, 0x800, f); fclose(f); fprintf(stderr, "[C404] frame %lu -> work/c404ram.bin\n", fn); } } }
     for (uint32_t n = 0; n < 0x8000; n++) { const uint32_t o = 2 * n + 1; snap->pens[n] = (uint32_t)pal[o] << 16 | (uint32_t)pal[0x10000 + o] << 8 | pal[0x20000 + o]; }
+    { static long pf = -2, pb; if (pf == -2) { const char *e = getenv("S23_PALDUMP"); pf = -1; if (e) sscanf(e, "%ld:%lx", &pf, &pb); }   /* debug: $S23_PALDUMP=frame:base -- 256 pens */
+      if (pf >= 0 && (long)rr_frame == pf) for (int n = 0; n < 256; n += 16) { fprintf(stderr, "[PAL] %04lX:", pb + n); for (int k = 0; k < 16; k++) fprintf(stderr, " %06X", snap->pens[(pb + n + k) & 0x7FFF]); fprintf(stderr, "\n"); } }
     memcpy(snap->text, s23_vram_ptr(0x06800000u), sizeof snap->text);
     s23_text_scroll(snap->linexscroll, &snap->yscroll);
 	{ void s23_subs_patch(uint8_t *, const uint16_t *, uint16_t); s23_subs_patch(snap->text, snap->linexscroll, snap->yscroll); }   /* Angler King: the English drawn into the captions (src/s23_subs.c) */

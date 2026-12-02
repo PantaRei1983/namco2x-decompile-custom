@@ -76,10 +76,53 @@ static void win_to_full(s23_render_list *l, float fov, uint16_t prio)
             e->vp_size_x = 320; e->vp_size_y = 240; e->vp_offset_x = 0; e->vp_offset_y = 0; e->vp_ext_y = 0; e->vp_fov = fov; e->vp_prio = prio; }
     win_first = -1;
 }
+/* s23_game.vp_sticky_win: each model's window in the lists before (a model drawn through a window is kept in it when it slips out) */
+typedef struct { int16_t sx, sy, ox, oy, ey; float fov; uint16_t prio; uint32_t list, run; } win_mem;   /* run: lists in a row in this window */
+static int win_is_full(const s23_render_entry *e) { return e->vp_size_x == 320 && e->vp_size_y == 240 && !e->vp_offset_x && !e->vp_offset_y; }
+static int win_same(const s23_render_entry *e, const win_mem *m)
+{ return e->vp_size_x == m->sx && e->vp_size_y == m->sy && e->vp_offset_x == m->ox && e->vp_offset_y == m->oy; }
+static void sticky_windows(s23_render_list *l)
+{
+    static win_mem *mem; static uint32_t nlist;
+    static win_mem last[16]; static int nlast;           /* the windows of the list before */
+    win_mem cur[16]; int ncur = 0;
+    if (!mem && !(mem = calloc(0x8000, sizeof *mem))) return;
+    nlist++;
+    static uint8_t inwin[0x8000 / 8]; memset(inwin, 0, sizeof inwin);   /* models drawn through a window in this list */
+    for (int k = 0; k < l->count; k++) { const s23_render_entry *e = &l->e[k];
+        if (e->type == S23_RE_MODEL && e->model < 0x8000 && !win_is_full(e)) inwin[e->model >> 3] |= (uint8_t)(1 << (e->model & 7)); }
+    for (int k = 0; k < l->count; k++) {
+        s23_render_entry *e = &l->e[k];
+        if (e->type != S23_RE_MODEL || e->model >= 0x8000) continue;
+        win_mem *m = &mem[e->model];
+        const int recent = m->list && nlist - m->list <= 2 && m->run >= 8;   /* a model that keeps to its window */
+        int use = 0;
+        if (recent && win_is_full(e) && !(inwin[e->model >> 3] & (1 << (e->model & 7)))) use = 1;   /* slipped out before its window was set */
+        else if (recent && m->list == nlist - 1 && !win_is_full(e) && !win_same(e, m)) {             /* slipped into another model's window */
+            int other = 0, own = 0;
+            for (int j = 0; j < nlast; j++) { if (win_same(e, &last[j])) other = 1; if (last[j].sx == m->sx && last[j].sy == m->sy && last[j].ox == m->ox && last[j].oy == m->oy) own = 1; }
+            use = other && own;
+        }
+        if (use) { e->vp_size_x = m->sx; e->vp_size_y = m->sy; e->vp_offset_x = m->ox; e->vp_offset_y = m->oy; e->vp_ext_y = m->ey; e->vp_fov = m->fov; e->vp_prio = m->prio; }
+        if (!win_is_full(e)) {
+            if (m->list == nlist) continue;               /* (a second instance in this list) */
+            const uint32_t run = m->list == nlist - 1 && win_same(e, m) ? m->run + 1 : 1;
+            *m = (win_mem){ e->vp_size_x, e->vp_size_y, e->vp_offset_x, e->vp_offset_y, e->vp_ext_y, e->vp_fov, e->vp_prio, nlist, run };
+            int j = 0; while (j < ncur && !win_same(e, &cur[j])) j++;
+            if (j == ncur && ncur < 16) cur[ncur++] = *m;
+        } else if (!use) m->list = 0;                     /* drawn full screen on purpose */
+    }
+    memcpy(last, cur, sizeof cur[0] * (size_t)ncur); nlast = ncur;
+}
 void s23_c435_list_done(void)                     /* the list is complete: a window still open at its end that took the scene (s23_game.vp_win_scene) */
 {
     if (s23_game.vp_win_scene && win_first >= 0 && win_cur == s23_render_cur) win_to_full(&s23_render[s23_render_cur], win_full_fov, 0x27);
     win_first = -1;
+    if (s23_game.vp_sticky_win) sticky_windows(&s23_render[s23_render_cur]);
+    { static long vm = -2; if (vm == -2) { const char *e = getenv("S23_VPMODEL"); vm = e ? atol(e) : -1; }   /* debug: $S23_VPMODEL=model -- its viewport in each finished list */
+      if (vm >= 0) { const s23_render_list *l = &s23_render[s23_render_cur];
+          for (int k = 0; k < l->count; k++) if (l->e[k].model == vm) fprintf(stderr, "[VPMODEL] f%u entry %d/%d vp %d,%d off %d,%d fov %.1f prio %X\n", rr_frame, k, l->count,
+              l->e[k].vp_size_x, l->e[k].vp_size_y, l->e[k].vp_offset_x, l->e[k].vp_offset_y, l->e[k].vp_fov, l->e[k].vp_prio); } }
 }
 static s23_render_entry *new_entry(int type)
 {
