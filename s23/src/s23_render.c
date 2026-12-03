@@ -445,7 +445,8 @@ static void render_model(const s23_render_entry *e)
               if (lg && cmode >= 2 && e->model >= 0 && e->model < 0x8000 && !(seen[e->model] & (1 << (cmode & 7)))) { seen[e->model] |= (uint8_t)(1 << (cmode & 7));
                   fprintf(stderr, "[CMODE] f%u model %d cmode %d tbase %05X color %02X type %08X\n", rr_frame, e->model, cmode, tbase, color, type); } }
             effects(p, color, (int)((type >> 21) & 1), (int)h, (int)((h >> 31) & 1));
-            if (s23_game.alpha_entry && !s23_game.alpha_entry(e)) p->alpha_enabled = 0;   /* the game's own: no polygon alpha here */
+            p->noalpha = 0; if (s23_game.alpha_entry && !s23_game.alpha_entry(e)) { p->alpha_enabled = 0; p->noalpha = 1; }   /* the game's own: no alpha here,
+               * not even on its pen-0 texels (the C404 alpha pen: Motocross Go!'s result screen showed the rider and the mechanic partly see-through) */
             if (s23_game.over_text && s23_game.over_text(e->model)) p->prioverchar = 7;   /* the game's own: over the text layer */
             if (s23_game.over_text_entry && s23_game.over_text_entry(e)) p->prioverchar = 7;
             if (s23_game.cmode1_over_text && (cmode & 7) == 1) p->prioverchar = 7;   /* MAME render_direct_poly's rule, for models (s23_game.h) */
@@ -500,7 +501,7 @@ static void render_immediate(const s23_render_entry *e)
           (unsigned)q->u[0], (unsigned)q->v[0], (unsigned)q->u[1], (unsigned)q->v[1], (unsigned)q->u[2], (unsigned)q->v[2], (unsigned)q->i[0], (unsigned)q->i[1]); }
     p->blend = (int)((h >> 10) & 1);
     if (p->n >= 3 && finish(p, e, 2, q->zbias, 16, 0xFFFF, 0xFFFE0000u)) {
-        p->stencil = (int)((h >> 11) & 1); p->cmode = 0; p->tbase = 0; p->boost = boost; p->solid = 0; p->uvslack = 0; p->uvhalf = 0.f;
+        p->stencil = (int)((h >> 11) & 1); p->cmode = 0; p->tbase = 0; p->boost = boost; p->solid = 0; p->uvslack = 0; p->uvhalf = 0.f; p->noalpha = 0;
         for (int i = 1; i < ne && i < 4; i++) if (q->z[i] != q->z[0]) p->flat = 0;   /* corners at different depths: 3D (s23_poly.flat) */
         /* THE PHOTO SQUARE of an immediate (Gunmen Wars' diamond graph: u 0x8000-0x8080, v 0xF000-0xF080 -- u bit 15 set, the area starting
          * at u 0, v 0xF000): drawn from the photo page's 128 x 128 player picture, as the team select's model slot. Only that square: the
@@ -552,7 +553,7 @@ static void render_direct(const s23_render_entry *e)
         p->tbase = (d[2] & 0xF) << 12 | ((d[2] >> 7) & 1) << 16;
         p->cmode = (d[2] & 0x70) >> 4;
         p->vp_size_x = e->vp_size_x; p->vp_size_y = e->vp_size_y; p->vp_offset_x = e->vp_offset_x; p->vp_offset_y = e->vp_offset_y; p->vp_ext_y = 0;
-        p->clip43 = 0; p->boost = 0; p->solid = 0; p->uvslack = 0; p->uvhalf = 0.f;
+        p->clip43 = 0; p->boost = 0; p->solid = 0; p->uvslack = 0; p->uvhalf = 0.f; p->noalpha = 0;
         p->entry = (int)(e - FS->list.e); p->model = -1; p->role = 0; p->flat = 1;
         effects(p, (d[2] >> 8) & 0x7F, 0, 0, (d[2] >> 15) & 1);
         p->fog = 0;                                       /* MAME: a direct polygon's fog factor is 0 (screen-space panels: Crisis Zone's RULES) */
@@ -736,7 +737,7 @@ static void span(const poly *p, int y, int x0, int x1, const float *s, const flo
         }
         if (rx.pfade) { r = r * rx.pr >> 8; g = g * rx.pg >> 8; b = b * rx.pb >> 8; }
         if (rx.fadefactor != 0xFF) { r = (r * rx.fadefactor + rx.fr * rx.fadefactor_inv) >> 8; g = (g * rx.fadefactor + rx.fg * rx.fadefactor_inv) >> 8; b = (b * rx.fadefactor + rx.fb * rx.fadefactor_inv) >> 8; }
-        const int use_alpha = rx.alpha != 0xFF && (p->alpha_enabled || pen == rx.alpha_pen);
+        const int use_alpha = rx.alpha != 0xFF && !p->noalpha && (p->alpha_enabled || pen == rx.alpha_pen);
         if (use_alpha || p->blend) {
             const uint32_t dc = dest[vx]; const int dr = dc >> 16 & 0xFF, dg = dc >> 8 & 0xFF, db = dc & 0xFF;
             if (use_alpha) { r = (r * rx.alpha + dr * rx.alpha_inv) >> 8; g = (g * rx.alpha + dg * rx.alpha_inv) >> 8; b = (b * rx.alpha + db * rx.alpha_inv) >> 8; }

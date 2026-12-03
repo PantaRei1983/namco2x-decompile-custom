@@ -195,7 +195,7 @@ static const char *fs_poly =
     "  }\n"
     "  if (u_pfade != 0) col = (col * u_pcol) >> 8;\n"
     "  if (u_ff != 255) col = (col * u_ff + u_fcol * (256 - u_ff)) >> 8;\n"
-    "  bool ua = u_alpha != 255 && ((fl & 4) != 0 || int(pen) == u_alpha_pen);\n"
+    "  bool ua = u_alpha != 255 && (fl & 16384) == 0 && ((fl & 4) != 0 || int(pen) == u_alpha_pen);\n"
     "  float al = ua ? float(u_alpha) / 256.0 : ((fl & 2) != 0 ? 0.5 : 1.0);\n"
     "  gl_FragColor = vec4(vec3(col) / 255.0, al);\n"
     "}\n";
@@ -432,7 +432,7 @@ static int fill_vertices(const s23_built *b)
         for (int q = 0; q < wsn && full && !wst; q++) if (p->model == wsl[q]) wst = 1;
         const float stretch = wst ? (320.0f + (float)ex) / 320.0f : 1.0f;   /* (s23_game.h wide_stretch) */
         const int ccl = full ? -ex : cl, ccr = full ? 640 + ex : cr;
-        const float flags = (float)(p->stencil | p->blend << 1 | p->alpha_enabled << 2 | (p->prioverchar & 7) << 3 | (p->boost != 0) << 6 | p->fog << 7 | p->role << 8 | p->flat << 10 | p->nodepth << 11 | (p->solid & 3) << 12);   /* bits 8-9: s23_game.depth_role; bit 10: a screen-flat polygon (s23_poly.flat: direct, or an immediate at one depth): the 3D texture filter leaves it sharp; bit 11: no depth of its own (s23_poly.nodepth): out of exact depth */   /* bit 7: the author's depth fog (bit 6 is our boost) */
+        const float flags = (float)(p->stencil | p->blend << 1 | p->alpha_enabled << 2 | (p->prioverchar & 7) << 3 | (p->boost != 0) << 6 | p->fog << 7 | p->role << 8 | p->flat << 10 | p->nodepth << 11 | (p->solid & 3) << 12 | p->noalpha << 14);   /* bits 8-9: s23_game.depth_role; bit 10: a screen-flat polygon (s23_poly.flat: direct, or an immediate at one depth): the 3D texture filter leaves it sharp; bit 11: no depth of its own (s23_poly.nodepth): out of exact depth */   /* bit 7: the author's depth fog (bit 6 is our boost) */
         /* the polygon's uv box for the bilinear filters (fs_poly): the first texel and the last one the board shows (texel floor(u) for u
          * inside the box: ceil(max) - 1, a hair of float slack below an exact integer) */
         float bu0 = 1e30f, bv0 = 1e30f, bu1 = -1e30f, bv1 = -1e30f;

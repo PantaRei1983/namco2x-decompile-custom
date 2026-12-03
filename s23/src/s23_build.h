@@ -30,6 +30,7 @@ typedef struct {
     int entry, model;                                  /* the render-list entry it came from and its model (-1 = immediate / direct) */
     float uvhalf;                                      /* the half texel MAME's model uv carries (+0.5: corners on texel edges); the uv box (uv_clamp) takes it off */
     int uvslack;                                       /* s23_game.crack_fill's entries: the uv box (uv_clamp) a whole texel in from a corner's u / v -- the sky dome's corners reach just past its art (0xD00) */
+    int noalpha;                                       /* s23_game.alpha_entry said no: neither the polygon alpha nor the alpha pen (pen 0 texels) */
     int fog;                                           /* takes the depth fog (bit 15 of its colour word clear, as Super System 22's C-fog gate) */
 } s23_poly;
 /* the C404's per-frame values every polygon uses */
