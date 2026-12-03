@@ -47,7 +47,7 @@ while IFS='|' read -r keys folder target bin app icon data title zips extra styl
     # tree whose build.sh step ran elsewhere builds too (cheap, and the same bytes)
     if grep -q "tools/make_prog.py extracted/roms extracted" "$G/build.sh" 2>/dev/null; then     # (the Ghidra ports: chips in extracted/roms/, images in extracted/;
         # the game's own first run unpacks the chips into extracted/ itself)
-        ( cd "$G" && { python3 tools/make_prog.py extracted/roms extracted || python3 tools/make_prog.py extracted extracted; } >/dev/null ) \
+        ( cd "$G" && { python3 tools/make_prog.py extracted/roms extracted 2>/dev/null || python3 tools/make_prog.py extracted extracted; } >/dev/null ) \
             || { echo "*** $title: tools/make_prog.py failed"; failed="$failed $folder"; continue; }
     elif grep -q "tools/make_prog.py extracted" "$G/build.sh" 2>/dev/null; then
         ( cd "$G" && python3 tools/make_prog.py extracted >/dev/null ) || { echo "*** $title: tools/make_prog.py failed"; failed="$failed $folder"; continue; }
