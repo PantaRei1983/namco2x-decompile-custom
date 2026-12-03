@@ -1,5 +1,5 @@
 
-# [Namco 2x version 0.11.0f2](https://github.com/PantaRei1983/namco2x-decompile-custom/releases/tag/v0.11.0f2) now with full PC Windows, Linux and Steam Deck executable pack!!! Arcade Custom Decompiled Version with various game fixes made by [LuKa-86](https://github.com/LuKa-86) and me, plus Ridge Racer, Panic Park and Downhill Bikers full decompiled and advanced texture filtering (bilinear/sharp bilinear/trilinear or sharp trilinear+anisotropic 2x-4x-8x-16x) made by myself with AI Claude Opus 5.5 Support.
+# [Namco 2x version 0.11.1f](https://github.com/PantaRei1983/namco2x-decompile-custom/releases/tag/v0.11.1f) now with full PC Windows, Linux and Steam Deck executable pack!!! Arcade Custom Decompiled Version with various game fixes made by [LuKa-86](https://github.com/LuKa-86) and me, plus 500 GP, Ridge Racer, Panic Park and Downhill Bikers full decompiled and advanced texture filtering (bilinear/sharp bilinear/trilinear or sharp trilinear+anisotropic 2x-4x-8x-16x) made by myself with AI Claude Opus 5.5 Support.
 
 **A fork of [namco22-decompile](https://github.com/spacestate1/namco22-decompile) by
 [spacestate1](https://github.com/spacestate1).**
@@ -7,7 +7,7 @@
 namco22-decompile rebuilds Namco's 1990s 3d arcade games (System 21, 22, Gorgon and 23) so they run natively on a PC. All of that
 work is spacestate1's. The [LuKa-86](https://github.com/LuKa-86/polygonizer-arcade-lan)'s fork puts those games into real cabinets: a PC in place of the original boards, the
 cabinets linked over a wired network the way the boards were linked by their cable, starting by themselves when the
-cabinet is switched on, added full decompiled version of two Namco Gorgon (early System 23 family) games (Rapid River and Final Furlong), one new System 23 game (Gunmen Wars), all other Super System 22 games (Air Combat 22, Alpine Racer, Alpine Racer 2, Alpine Surfer, Aqua Jet, Cyber Cycles) and one new System 22 game (Ace Driver: Victory Lap). My fork added a full decompiled version of Ridge Racer (based on latest "ridgerac" main romset of MAME v0.289), a full decompiled version of Panic Park (based on latest "panicprk" main romset of MAME v0.289), a full decompiled version of Downhill Bikers (based on latest "downhillu" + "downhill" main romset of MAME v0.289), various game fixes (especially on Prop Cycle, that now have full attract mode and correct replay working) and introduce new filter options on texture game (bilinear/sharp bilinear/trilinear or sharp trilinear+anisotropic 2x-4x-8x-16x). In this fork all Namco System 22/Super System 22 games and Namco Gorgon/System 22.5 are decompiled! Huge respect and thanks to spacestate1 and LuKa-86; please star and support
+cabinet is switched on, added full decompiled version of two Namco Gorgon (early System 23 family) games (Rapid River and Final Furlong), one new System 23 game (Gunmen Wars), all other Super System 22 games (Air Combat 22, Alpine Racer, Alpine Racer 2, Alpine Surfer, Aqua Jet, Cyber Cycles) and one new System 22 game (Ace Driver: Victory Lap). My fork added a full decompiled version of 500 GP (based on latest "500gp" main romset of MAME v0.289), full decompiled version of Ridge Racer (based on latest "ridgerac" main romset of MAME v0.289), a full decompiled version of Panic Park (based on latest "panicprk" main romset of MAME v0.289), a full decompiled version of Downhill Bikers (based on latest "downhillu" + "downhill" main romset of MAME v0.289), various game fixes (especially on Prop Cycle, that now have full attract mode and correct replay working) and introduce new filter options on texture game (bilinear/sharp bilinear/trilinear or sharp trilinear+anisotropic 2x-4x-8x-16x). In this fork all Namco System 22/Super System 22 games and Namco Gorgon/System 22.5 are decompiled! Huge respect and thanks to spacestate1 and LuKa-86; please star and support
 [the original project](https://github.com/spacestate1/namco22-decompile), and use it for playing at home or online.
 
 **You need your own copy of the games.** This repository contains no ROMs or game data.
@@ -16,7 +16,7 @@ cabinet is switched on, added full decompiled version of two Namco Gorgon (early
 
 The original boards in these cabinets are 25 to 30 years old. They fail, spares are scarce, and a linked set is only as
 good as its weakest board. The LuKa-86's project started as a way to **restore a 4-player linked Tokyo Wars set-up** and has
-grown into a way to **keep other Namco machines of that era running** with a modern PC in each cabinet. My project starts as a way to **fix some bugs present in the original repo (especially Prop Cycle)**, try to decompile new games on these system (Ridge Racer, Panic Park and Downhill Bikers at the moment) and added **new graphics options likes texture and Sprite 2d effects filtering**.
+grown into a way to **keep other Namco machines of that era running** with a modern PC in each cabinet. My project starts as a way to **fix some bugs present in the original repo (especially Prop Cycle)**, try to decompile new games on these system (500GP, Ridge Racer, Panic Park and Downhill Bikers at the moment) and added **new graphics options likes texture and Sprite 2d effects filtering**.
 
 
 > **Project status:** a hobby project, with no regular updates or support.
@@ -42,6 +42,19 @@ grown into a way to **keep other Namco machines of that era running** with a mod
 
 ### New games, Texture filters and fixes from my namco22-decompile fork
 
+- **500 GP (new port, Super System 23) -- fully playable:** Full decompiled port of 500 GP on the shared System 23 host, translated
+  from your own ROM based on "500 GP (US, 5GP3 Ver. C)" MAME v0.289 set (`500gp.zip`; `namco_fca10.zip` optional).
+  Boots, full attract mode with the blue-fogged film, fully playable with analog throttle, brake and bank
+  (calibrate once in the test menu, F2).
+  - Graphics checked against arcade footage: jumbotrons in colour, the ranking circuit picture, the title's (c) line, the tachometer needle kept in its window, the RESULT grade letter,     the sky's dotted line.
+  - Widescreen: the HUD (speedometer, tachometer and needle on every bike), the laps-before boxes, READY! and the title all placed for 16:9; the trackside scenery is no longer shifted      like a HUD element.
+  - New **500GP Display Options** menu page with **Wide sides** (on by default): the trackside scenery is drawn across the whole widescreen picture, so objects no longer pop in at the      side edges (off = arcade behaviour, 4:3 view only).
+  - No more jagged white seams on the tyres; depth order taken from the on-screen part of each polygon.
+  - Tip: Display > Depth "exact" keeps the figures behind the pit wall behind it (e.g. the official on the Jerez grid).
+  <p align="center">  
+  <img width="80%" alt="500 GP Title" src="docs/images/500gp_title_widescreen.png" />
+  <img width="80%" alt="500 GP Ingame" src="docs/images/500gp_ingame_widescreen.png" />
+  </p>
 - **Ridge Racer (new port, System 22) -- fully playable:** MAME's `ridgerac` set (World, RR2 Ver.B), on the Ridge Racer 2 / Rave Racer runtime, with the
   master DSP and sound MCU interpreted (as Victory Lap). Two fixes it needed, shared by every 68020 port:
   - The translator (`tools/gen/lift68k.py`) rewrites `cmp2` / `chk2`: Ghidra reads the bounds through a pointer it loads from
@@ -195,6 +208,9 @@ grown into a way to **keep other Namco machines of that era running** with a mod
 - **Motocross Go! improvements**: 
    - **The attract film plays**: The film is in the data ROM (0x08D00000-0x08FC5490, 266 compressed frames); the game decodes it into the C361 character RAM "while the beam counter < 485" from just after vblank. On this board the counter is a plain line count from vblank (as on System 23 Evolution 2), not MAME's line * 2 | vblank, where it already read 960 and nothing was ever decoded (black in MAME too): beam_plain. The letter masks are colour-mode-1 polygons that stay over the text layer (MAME's direct-polygon rule): cmode1_over_text. Both flags are off for every other game.
    - **Bank and Steering on separate axes, with the whole range**.
+   - **The jet fly-over in the attract fades evenly**.
+   - **Result screen after a lost race**: the rider, bike and mechanic are fully solid (no more see-through parts).
+   - **Widescreen mode**: the Top 6 screen's floor fills the corners (no more black corners).
 - **Alpine Surfer: READY slides in and GO! slides out, row by row, as on the board.** The Super System 22 engine now has the
   scanline interrupt (posirq) and a text layer scrolled line by line: the game moves each pixel row of the word in its
   interrupt handler (MAME: "alpines changes x scroll mid-screen"). Other games that enable the interrupt (Air Combat 22,
@@ -222,7 +238,7 @@ grown into a way to **keep other Namco machines of that era running** with a mod
 - **Alpine Racer 2:** the title's ice block turning into the "Alpine Racer 2" ice logo is drawn. It is a point-RAM object
   (code 5) that a PDP block inside the display list writes on the fly: the block is run (MAME `simulate_slavedsp`), Super 22
   geometry reads point RAM (0xF80000), and a model's list address comes from its point word for every code, as MAME's
-  `blit_polyobject`.
+  `blit_polyobject`. No more micro-hitch in the spinning ice title.
 - **Alpine Racer from any of MAME's sets:** `alpinerd` (World AR2 Ver.D, the parent), `alpinerc` or `alpinerjc` -- the port
   was written for alpinerjc only, and MAME's parent set is a different program. `alpiner/build.sh alpinerd.zip`, then
   `alpiner/tools/import.sh` once with `N22TOOLS` set, then `alpiner/build.sh` again; `./launch.sh al` starts it. The
@@ -260,6 +276,7 @@ export N22TOOLS=~/n22tools       # Ghidra 12.1.4 (ghidra_12.1.4_PUBLIC/), an emp
 rapidrvr/build.sh rapidrvr.zip namco_asca1.zip     # the first time: unpacks the ROMs, translates the program, builds
 gunwars/build.sh gunwars.zip namco_asca5.zip       # or a clone: gunwarsj.zip / gunwarsa.zip with gunwars.zip
 panicprk/build.sh panicprk.zip namco_asca3a.zip    # Panic Park
+500gp/build.sh 500gp.zip                           # 500 GP
 downhill/build.sh downhill.zip namco_asca3.zip     # Downhill Bikers (split sets: add downhillu.zip)
 ./launch.sh rapid                                  # or: ./launch.sh gunmen / panic   (a number for the window size, --fullscreen)
 ```
