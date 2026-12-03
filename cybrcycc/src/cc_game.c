@@ -138,7 +138,7 @@ static void cc_frame(long n)
       } }
     { static int on = -1; if (on < 0) on = getenv("CY_PCLOG") != NULL;      /* CY_PCLOG=1: where the 68K is at each frame's end */
       if (on && n % 20 == 0) fprintf(stderr, "[CC] f%ld pc %06X  D0 %08X A0 %08X SP %08X\n", n, (unsigned)g_lift_pc, (unsigned)RG4(0x00), (unsigned)RG4(0x20), (unsigned)RG4(0x3C)); }
-    { static long c0 = -2, c1; if (c0 == -2) { c0 = -1; const char *e = getenv("CY_COV"); if (e) sscanf(e, "%ld:%ld", &c0, &c1); }   /* CY_COV=from:to -> cc_cov.txt: every instruction run in those frames */
+    { static long c0 = -2, c1; if (c0 == -2) { c0 = -1; const char *e = getenv("CY_COV"); if (e) sscanf(e, "%ld:%ld", &c0, &c1); }   /* CY_COV=from:to -> cy_cov.txt: every instruction run in those frames */
       if (c0 >= 0 && n == c0) memset(g_lift_cov, 0, sizeof g_lift_cov);
       if (c0 >= 0 && n == c1) { FILE *f = fopen("cy_cov.txt", "w"); if (f) { for (unsigned a = 0; a < sizeof g_lift_cov; a++) if (g_lift_cov[a]) fprintf(f, "%X\n", a << 1); fclose(f); } } }
 }
