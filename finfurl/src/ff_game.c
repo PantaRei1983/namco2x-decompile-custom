@@ -211,6 +211,7 @@ const s23_game_t s23_game = {
             [S23_SRC_C422] = S23_IP(3), [S23_SRC_TIMER] = S23_IP(5) },
     .boot_size = 0x400000, .rom_boot = rom_boot, .rom_sub = rom_sub, .rom_io = rom_io, .io_rom_size = 0x4000, .c417_status = 0x008E,
     .depth_default = 1,                           /* Display > Depth "exact": a tail and a hind leg overlap by distance (the board sorts whole polygons: the leg cut the tail off) */
+    .direct_zneg = 1,                             /* the attract's "how to sit" panels over the green backdrop (s23_game.h) */
     .no_direct_buf = 1,                           /* (GORgON has no 0x0CC00000 direct buffer) */
     .data_rom = { { "ff2mtah.3j", "ff2mtal.1j" }, { NULL, NULL } },
     .npt = 1, .pt_rom = { { "ff2pt0h.9l", "ff2pt0l.9j" } },

@@ -136,6 +136,9 @@ typedef struct {
                                                    * 3 = one colour, the palette's pen *rgb (0..0x7FFF) this frame.
                                                    * Downhill Bikers' letters: their texture is noise on every board we can emulate, solid colours on the
                                                    * arcade footage */
+    int direct_zneg;                              /* 1 = a DIRECT quad's depth offset that goes below 0 still orders it: between equal keys (MAME clamps them all
+                                                   * to 0, then list order decides), the one further below 0 is drawn in front. Final Furlong's "how to sit"
+                                                   * page: the two picture panels (offset -69648) lie over the tiled green backdrop (-4096), sent after them */
     int direct_prio;                              /* 1 = a DIRECT quad's word 1 bits 9-11 (MAME masks them off) move its priority by (bits - 4): higher = farther.
                                                    * Fitted to Downhill Bikers (the arcade footage): 7 on the backdrop, the title bars and the rider cards
                                                    * the 3D riders (priority 8) stand in front of; 4 on the HUD bar and the panels framing a model window,

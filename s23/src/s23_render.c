@@ -439,7 +439,7 @@ static void render_model(const s23_render_entry *e)
         p->blend = (int)((h >> 10) & 1);                    /* known before finish() (the S23_XYCULL_BLEND test); effects() sets it again */
         if (p->n >= 3 && finish(p, e, (int)((h & 0x300) >> 8), polyshift, 17, 0x1FFFF, 0xFFFC0000u)) {
             p->stencil = stencil; p->cmode = cmode; p->tbase = tbase; p->color_base = color << 8; p->boost = 0;
-            p->uvslack = 0; p->uvhalf = (stencil || s23_game.uv_edge) ? 0.f : 0.5f;   /* (the vertices' half texel, above) */
+            p->uvslack = 0; p->zsub = 0; p->uvhalf = (stencil || s23_game.uv_edge) ? 0.f : 0.5f;   /* (the vertices' half texel, above) */
             if (s23_game.crack_fill && !(h >> 10 & 1)) { const float d = s23_game.crack_fill(e); if (d > 0.f) { crack_fill(p, d); p->uvslack = 1; } }   /* (s23_game.h) */
             { static int lg = -1; static uint8_t seen[0x8000]; if (lg < 0) lg = getenv("S23_CMODELOG") != NULL;   /* debug: each model's first colour mode >= 2 */
               if (lg && cmode >= 2 && e->model >= 0 && e->model < 0x8000 && !(seen[e->model] & (1 << (cmode & 7)))) { seen[e->model] |= (uint8_t)(1 << (cmode & 7));
@@ -501,7 +501,7 @@ static void render_immediate(const s23_render_entry *e)
           (unsigned)q->u[0], (unsigned)q->v[0], (unsigned)q->u[1], (unsigned)q->v[1], (unsigned)q->u[2], (unsigned)q->v[2], (unsigned)q->i[0], (unsigned)q->i[1]); }
     p->blend = (int)((h >> 10) & 1);
     if (p->n >= 3 && finish(p, e, 2, q->zbias, 16, 0xFFFF, 0xFFFE0000u)) {
-        p->stencil = (int)((h >> 11) & 1); p->cmode = 0; p->tbase = 0; p->boost = boost; p->solid = 0; p->uvslack = 0; p->uvhalf = 0.f; p->noalpha = 0;
+        p->stencil = (int)((h >> 11) & 1); p->cmode = 0; p->tbase = 0; p->boost = boost; p->solid = 0; p->uvslack = 0; p->uvhalf = 0.f; p->noalpha = 0; p->zsub = 0;
         for (int i = 1; i < ne && i < 4; i++) if (q->z[i] != q->z[0]) p->flat = 0;   /* corners at different depths: 3D (s23_poly.flat) */
         /* THE PHOTO SQUARE of an immediate (Gunmen Wars' diamond graph: u 0x8000-0x8080, v 0xF000-0xF080 -- u bit 15 set, the area starting
          * at u 0, v 0xF000): drawn from the photo page's 128 x 128 player picture, as the team select's model slot. Only that square: the
@@ -522,6 +522,9 @@ static void render_direct(const s23_render_entry *e)
     const uint16_t *d = e->d;
     const uint32_t polyshift = (uint32_t)(d[1] & 0x1FF) << 12 | (d[0] & 0xFFF);
     static const int idx[2][3] = { { 0, 1, 2 }, { 0, 2, 3 } };
+    { static long df = -2; if (df == -2) { const char *ev = getenv("S23_DIRECTDUMP"); df = ev ? atol(ev) : -1; }   /* debug: $S23_DIRECTDUMP=<frame>: each direct quad's header and corners */
+      extern uint32_t rr_frame; if (df >= 0 && (long)rr_frame == df) { fprintf(stderr, "[DQ] entry %d hdr %04X %04X %04X %04X  z", (int)(e - FS->list.e), d[0], d[1], d[2], d[3]);
+          for (int j = 0; j < 4; j++) fprintf(stderr, " (%d,%d m%04X e%02X)", (int16_t)d[4 + j * 6 + 2], (int16_t)d[4 + j * 6 + 3], d[4 + j * 6 + 5], d[4 + j * 6 + 4] & 0x3F); fprintf(stderr, "\n"); } }
     for (int t = 0; t < 2 && GNPOLY < MAX_POLYS; t++) {
         poly *p = &GPOLYS[GNPOLY];
         p->n = 3;
@@ -542,6 +545,7 @@ static void render_direct(const s23_render_entry *e)
         if (polyshift >> 21 & 1) zsort = (int)(polyshift & 0x1FFFFF);
         else { zsort += (polyshift >> 17 & 1) ? (int)(polyshift | 0xFFFC0000u) : (int)(polyshift & 0x1FFFF); ap += (int)((polyshift & 0x1C0000) >> 18); }
         if (s23_game.direct_prio) { ap += ((d[1] >> 9) & 7) - 4; if (ap < 0) ap = 0; if (ap > 15) ap = 15; }   /* (s23_game.h direct_prio) */
+        p->zsub = s23_game.direct_zneg && zsort < 0 ? -zsort : 0;   /* (s23_game.h direct_zneg) */
         if (zsort < 0) zsort = 0;
         if (zsort > 0x1FFFFF) zsort = 0x1FFFFF;
         p->zkey = (uint32_t)zsort | (uint32_t)ap << 21; p->index = (uint32_t)GNPOLY;
@@ -783,6 +787,7 @@ static int cmp_poly(const void *a, const void *b)
     const poly *p1 = &SORTB->polys[*(const uint32_t *)a], *p2 = &SORTB->polys[*(const uint32_t *)b];
     if (p1->zkey < p2->zkey) return 1;
     if (p1->zkey > p2->zkey) return -1;
+    if (p1->zsub != p2->zsub) return p1->zsub < p2->zsub ? -1 : 1;   /* (direct_zneg: the one further below 0 drawn later, in front) */
     return p1->index < p2->index ? -1 : p1->index > p2->index ? 1 : 0;
 }
 
