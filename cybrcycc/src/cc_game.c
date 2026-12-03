@@ -61,7 +61,7 @@ static bool cc_load_eeprom(const char *dir)
     return n == SS22_EEPROM_SIZE;
 }
 
-static const ss22_board_cfg cc_board = { "CC", 0xF, 0x0387, cc_load_program, cc_load_eeprom };      /* keycus: unit 0xF answers 0x0387 (NAMCOS22_CYBER_CYCLES) */
+static const ss22_board_cfg cc_board = { "CY", 0xF, 0x0387, cc_load_program, cc_load_eeprom };      /* keycus: unit 0xF answers 0x0387 (NAMCOS22_CYBER_CYCLES) */
 
 #define IN_COIN    0x0001
 #define IN_SERVICE 0x0004
@@ -91,9 +91,9 @@ static const ss22_press_name presses[] = { {"coin", IN_COIN}, {"start", IN_START
 static void autoplay(long n, uint16_t *p, unsigned *wheel, unsigned *pedal1, unsigned *pedal2)
 {
     (void)pedal2;
-    /* CC_AUTO picks the test player: 0 rides (coin, start, full throttle, gentle weave; default), 4 never coins up (the attract loop),
+    /* CY_AUTO picks the test player: 0 rides (coin, start, full throttle, gentle weave; default), 4 never coins up (the attract loop),
      * 6 goes into the test menu and steps through it, 9 sits still once started (see below) */
-    static int v = -1; if (v < 0) { const char *e = getenv("CC_AUTO"); v = e ? atoi(e) : 0; }
+    static int v = -1; if (v < 0) { const char *e = getenv("CY_AUTO"); v = e ? atoi(e) : 0; }
     *wheel = 0x200;
     if (v == 4) return;
     if (v == 8) {                            /* 8: the SWITCH TEST (test + service): bank each way, throttle, brake, then both to leave */
@@ -128,7 +128,7 @@ uint8_t g_lift_cov[0x200000];                /* gen/: which instructions have ru
 uint32_t g_lift_pc;                          /* gen/: the instruction last started (LIFT_LAST_PC) */
 static void cc_frame(long n)
 {
-    { static int pl = -1; if (pl < 0) pl = getenv("CC_PEERLOG") != NULL;   /* CC_PEERLOG=1: the link driver's view of each cabinet, every frame */
+    { static int pl = -1; if (pl < 0) pl = getenv("CY_PEERLOG") != NULL;   /* CY_PEERLOG=1: the link driver's view of each cabinet, every frame */
       if (pl) {                                                              /* (0xE0A668 + cab * 0x100: +0 frames since its last message, */
           char b[160]; int k = 0;                                            /*  saturating at 0x20 = gone; +4 its game state) */
           for (uint32_t c = 0; c < 4; c++) k += snprintf(b + k, sizeof b - (size_t)k, "  %u: age %2u st %02X", c + 1,
@@ -136,11 +136,11 @@ static void cc_frame(long n)
           fprintf(stderr, "[PEER] f%ld me %u st %02X fwdq %u%s\n", n, (unsigned)(rr_read(0xE08400, 2) & 3) + 1, (unsigned)rr_read(0xE0A65C, 2),
                   (unsigned)rr_read(0xE0A634, 2), b);   /* fwdq: messages queued for FUN_00000CB4 (16 = full) */
       } }
-    { static int on = -1; if (on < 0) on = getenv("CC_PCLOG") != NULL;      /* CC_PCLOG=1: where the 68K is at each frame's end */
+    { static int on = -1; if (on < 0) on = getenv("CY_PCLOG") != NULL;      /* CY_PCLOG=1: where the 68K is at each frame's end */
       if (on && n % 20 == 0) fprintf(stderr, "[CC] f%ld pc %06X  D0 %08X A0 %08X SP %08X\n", n, (unsigned)g_lift_pc, (unsigned)RG4(0x00), (unsigned)RG4(0x20), (unsigned)RG4(0x3C)); }
-    { static long c0 = -2, c1; if (c0 == -2) { c0 = -1; const char *e = getenv("CC_COV"); if (e) sscanf(e, "%ld:%ld", &c0, &c1); }   /* CC_COV=from:to -> cc_cov.txt: every instruction run in those frames */
+    { static long c0 = -2, c1; if (c0 == -2) { c0 = -1; const char *e = getenv("CY_COV"); if (e) sscanf(e, "%ld:%ld", &c0, &c1); }   /* CY_COV=from:to -> cc_cov.txt: every instruction run in those frames */
       if (c0 >= 0 && n == c0) memset(g_lift_cov, 0, sizeof g_lift_cov);
-      if (c0 >= 0 && n == c1) { FILE *f = fopen("cc_cov.txt", "w"); if (f) { for (unsigned a = 0; a < sizeof g_lift_cov; a++) if (g_lift_cov[a]) fprintf(f, "%X\n", a << 1); fclose(f); } } }
+      if (c0 >= 0 && n == c1) { FILE *f = fopen("cy_cov.txt", "w"); if (f) { for (unsigned a = 0; a < sizeof g_lift_cov; a++) if (g_lift_cov[a]) fprintf(f, "%X\n", a << 1); fclose(f); } } }
 }
 
 /* THE CABINET LINK (engine/lan139.c, --link N / link.cfg). The game's link driver: FUN_00000C06 init, FUN_00000CB4 the per-frame send
@@ -181,7 +181,7 @@ static void cc_link_debug(uint32_t f)
 static const int fx_tiles[][2] = { { 333, 819 } };
 
 static const ss22_game game = {
-    .name = "Cyber Cycles", .tag = "CC", .lname = "cc", .logname = "cybrcycc.log", .zip = "cybrcycc.zip",
+    .name = "Cyber Cycles", .tag = "CY", .lname = "cy", .logname = "cybrcycc.log", .zip = "cybrcycc.zip",
     .board = &cc_board,
     .dsp = { { {"cb1ptrl0.18k", "cb1ptrl1.16k", "cb1ptrl2.15k", "cb1ptrl3.14k"},
                {"cb1ptrm0.18j", "cb1ptrm1.16j", "cb1ptrm2.15j", "cb1ptrm3.14j"},

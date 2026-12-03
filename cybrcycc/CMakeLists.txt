@@ -48,11 +48,11 @@ else()
   set(CC_GL_SRC "")
 endif()
 
-add_executable(cc src/cc_game.c src/cc_interp.c src/cc_snd_interp.c
+add_executable(cy src/cc_game.c src/cc_interp.c src/cc_snd_interp.c
     ${NAMCO22_ENGINE_NET_SRC}
     ${NAMCO22_ENGINE_LIFT_SRC} ${NAMCO22_ENGINE_C25_SRC} ${NAMCO22_ENGINE_SND_SRC}
     ${NAMCO22_ENGINE_GL_SRC} ${NAMCO22_ENGINE_SS22_SRC} ${NAMCO22_ENGINE_SS22_HOST_SRC} ${NAMCO22_ENGINE_UI_SRC} ${NAMCO22_ENGINE_ROMZIP_SRC} ${CC_GL_SRC}
     ${CC_LIFTED})
-target_compile_options(cc PRIVATE -Wall)
-target_link_libraries(cc ${SDL2_LIBRARIES} ${CC_GL_LIB} ZLIB::ZLIB m)
+target_compile_options(cy PRIVATE -Wall)
+target_link_libraries(cy ${SDL2_LIBRARIES} ${CC_GL_LIB} ZLIB::ZLIB m)
 
