@@ -281,6 +281,9 @@ static void poly_wh(uint32_t unit, uint32_t d, uint32_t m)
     unit &= SS22_POLY_WORDS - 1;
     if (m & 0x00FF0000u) { m |= 0xFF000000u; d = (uint32_t)((int32_t)(d << 8) >> 8); }   /* signed24 */
     g_ss22.poly[unit] = (g_ss22.poly[unit] & ~m) | (d & m);
+    { static long lo = -2, hi, f0, f1; if (lo == -2) { lo = -1; const char *e = getenv("SS22_POLYWATCH"); if (e) sscanf(e, "%lx:%lx:%ld:%ld", &lo, &hi, &f0, &f1); }   /* debug: SS22_POLYWATCH=lo:hi:f0:f1 (word index hex, frames) */
+      extern uint32_t rr_frame; unsigned ss22_run_slice(void);
+      if (lo >= 0 && (long)unit >= lo && (long)unit <= hi && (long)rr_frame >= f0 && (long)rr_frame <= f1) fprintf(stderr, "[PW68K] f%u s%u poly[%X] = %06X\n", rr_frame, ss22_run_slice(), unit, g_ss22.poly[unit] & 0xFFFFFF); }
 }
 
 /* the EEPROM: an 8-bit device on lanes D31-D24 and D15-D8 (umask32 0xff00ff00): byte n of the

@@ -190,7 +190,14 @@ static const ss22_game game = {
     .input = &input,
     .roms = k_roms, .n_roms = NROMS,
     .entry = L_8B4,
-    .polls_per_frame = 66772,           /* Tokyo Wars' figure (same CPU, same clock): not measured for this game */
+    .polls_per_frame = 133544,          /* twice Tokyo Wars' figure (66772, same CPU and clock; not measured for this game). THE SPINNING ICE
+                                         * TITLE'S HITCH (the user, 2026-12-03; MAME and the cabinet are smooth): the 68K writes each frame's
+                                         * camera and objects into one of two buffers in polygon RAM (0x4000 / 0x6000) right after the vblank,
+                                         * and the master DSP picks up the last finished one early in the frame. Near the end of the spin one
+                                         * frame's 68K work runs ~6500 instructions past the vblank (the rest of the frame is its wait loop at
+                                         * 0x5DA2): at 66772 a frame (4173 a slice) it finished after the DSP's read, which drew that frame
+                                         * with the previous camera -- the logo stopped for a frame and jumped two steps on the next. From
+                                         * ~105000 it is done in time; 2x leaves margin. No cost: the extra is spent in that wait loop */
     .presses = presses, .n_presses = (int)(sizeof presses / sizeof *presses),
     .autoplay = autoplay,
     .pedal_full = { 0x100, 0x100 },

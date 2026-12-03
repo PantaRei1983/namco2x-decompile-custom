@@ -367,7 +367,7 @@ static void dump_state(void)
         fwrite(g_ss22.text, 1, SS22_TEXT_SIZE, f);
         fclose(f);
     }
-    if (dump_wram_only) return;
+    if (dump_wram_only && !getenv("SS22_DUMP_ALL")) return;   /* (SS22_DUMP_ALL: with --dump-every, shared and poly RAM too) */
     snprintf(p, sizeof p, "%s/shared_f%u.bin", dump_dir, rr_frame);
     f = fopen(p, "wb");
     if (f) { fwrite(g_ss22.shared, 1, SS22_SHARED_SIZE, f); fclose(f); }

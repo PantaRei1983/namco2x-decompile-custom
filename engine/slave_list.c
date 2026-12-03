@@ -168,6 +168,10 @@ int eng_walk_list(eng_word_fn pw, const eng_list_cfg *cfg, geo_quad_cb cb, void 
                   if (g_objlog_gate && (olog == (int)code || olog == 0)) {     /* ENG_OBJLOG=<code>: that model's record and every quad it gives; 0 = every model */
                       fprintf(stderr, "[OBJ] code %d t %d %d %d  ap %d objshift %06X cz %06X\n", (int)code, gv.t[0], gv.t[1], gv.t[2],
                               absolute_priority, (unsigned)objectshift & 0xFFFFFF, (unsigned)cz_adjust & 0xFFFFFF);
+                      { static int raw = -1; if (raw < 0) raw = getenv("ENG_OBJRAW") != NULL;   /* ENG_OBJRAW: the record's own m and t, and the view matrix */
+                        if (raw) fprintf(stderr, "[OBJRAW] code %d m %d %d %d / %d %d %d / %d %d %d  t %d %d %d  view %d %d %d / %d %d %d / %d %d %d at %d\n", (int)code,
+                            m[0][0], m[0][1], m[0][2], m[1][0], m[1][1], m[1][2], m[2][0], m[2][1], m[2][2], t[0], t[1], t[2],
+                            viewq[0][0], viewq[0][1], viewq[0][2], viewq[1][0], viewq[1][1], viewq[1][2], viewq[2][0], viewq[2][1], viewq[2][2], src); }
                       g_objlog_on = 1;
                   } }
                 geo_hw_object((int32_t)code, cb, user);
