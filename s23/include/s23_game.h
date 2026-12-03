@@ -132,7 +132,8 @@ typedef struct {
                                                    * to its polygons. Motocross Go!'s result screen: only the stadium behind fades, the rider, the bike and
                                                    * the mechanic stay solid (the author's call until arcade footage shows it) */
     int (*poly_solid)(const void *entry, int tbase, int u0, int v0, int u1, int v1, uint32_t *rgb);   /* optional, per model polygon (its raw
-                                                   * uv box): 1 = draw it in one colour *rgb, 2 = *rgb where the texel's pen is 0 and nothing elsewhere (unused yet).
+                                                   * uv box): 1 = draw it in one colour *rgb, 2 = *rgb where the texel's pen is 0 and nothing elsewhere (unused yet),
+                                                   * 3 = one colour, the palette's pen *rgb (0..0x7FFF) this frame.
                                                    * Downhill Bikers' letters: their texture is noise on every board we can emulate, solid colours on the
                                                    * arcade footage */
     int direct_prio;                              /* 1 = a DIRECT quad's word 1 bits 9-11 (MAME masks them off) move its priority by (bits - 4): higher = farther.

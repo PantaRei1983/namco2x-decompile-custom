@@ -329,6 +329,13 @@ static void render_model(const s23_render_entry *e)
     const int blend = e->model2 != 0;
     { static long lo = -2, hi; if (lo == -2) { S23_SS_ENV(lo); S23_SS_ENV(hi); const char *ek = getenv("S23_MODELKEEP"); lo = -1; if (ek) sscanf(ek, "%lx:%lx", &lo, &hi); }   /* TEST ONLY: draw only models lo..hi */
       if (lo >= 0 && (e->model < lo || e->model > hi)) return; }
+    { static int pd = -1; if (pd < 0) { pd = 0; const char *ep = getenv("S23_PTDUMP"); long lo, hi; if (ep && sscanf(ep, "%lx:%lx", &lo, &hi) == 2) {   /* debug: $S23_PTDUMP=lo:hi (hex) -- each model's polygons: colour, page, uv box */
+          for (long m = lo; m <= hi; m++) { const uint32_t a = ptrom[m]; if (a >= ptrom_limit) continue; const uint32_t *d = &ptrom[a]; uint32_t o = 0;
+              for (int k = 0; k < 64 && a + o + 2 < ptrom_limit; k++) { const uint32_t ty = d[o++], hh = d[o++]; const int n = (int)((ty >> 8) & 15); if (ty & 0x1000) o++; if (((ty >> 19) & 3) == 3) o += (uint32_t)n; else o++;
+                  int u0 = 9999, u1 = -1, v0 = 9999, v1 = -1; for (int i = 0; i < n && i < 16; i++, o += 3) { const int uu = (int)(((d[o] >> 20) & 0xF00) | ((d[o + 1] >> 24) & 0xFF)), vv = (int)(((d[o] >> 16) & 0xF00) | ((d[o + 2] >> 24) & 0xFF));
+                      if (uu < u0) u0 = uu; if (uu > u1) u1 = uu; if (vv < v0) v0 = vv; if (vv > v1) v1 = vv; }
+                  fprintf(stderr, "[PT] model %ld poly %d color %02X tbase %05X cmode %d h %08X uv %X-%X %X-%X\n", m, k, (hh >> 24) & 0x7F, (int)(((ty & 0x0F000000u) >> 24) << 12 | (ty >> 31) << 16), (int)((ty >> 28) & 7), hh, u0, u1, v0, v1);
+                  if (ty & 0x10000) break; } } } } }
     const uint32_t adr = ptrom[e->model], adr2 = ptrom[e->model2];
     if (adr >= ptrom_limit || adr2 >= ptrom_limit) {   /* a model the point ROM has no data for ($S23_MODELLOG: which) */
         static int lg = -1, n; if (lg < 0) { S23_SS_ENV(lg); lg = getenv("S23_MODELLOG") != NULL; }
@@ -443,7 +450,9 @@ static void render_model(const s23_render_entry *e)
             if (s23_game.over_text_entry && s23_game.over_text_entry(e)) p->prioverchar = 7;
             if (s23_game.cmode1_over_text && (cmode & 7) == 1) p->prioverchar = 7;   /* MAME render_direct_poly's rule, for models (s23_game.h) */
             p->solid = 0;
-            if (s23_game.poly_solid) { uint32_t rgb = 0; const int m = s23_game.poly_solid(e, tbase, ru0, rv0, ru1, rv1, &rgb);   /* (s23_game.h) */
+            static int nosolid = -1; if (nosolid < 0) nosolid = getenv("S23_NOSOLID") != NULL;   /* test: the game's poly_solid off */
+            if (s23_game.poly_solid && !nosolid) { uint32_t rgb = 0; int m = s23_game.poly_solid(e, tbase, ru0, rv0, ru1, rv1, &rgb);   /* (s23_game.h) */
+                if (m == 3) { rgb = FS->pens[rgb & 0x7FFF] & 0xFFFFFF; m = 1; }   /* (a pen of this frame's palette) */
                 if (m) { p->solid = m; p->color_base = (int)(rgb & 0xFFFFFF); p->flat = 1; } }
             GNPOLY++;
         }
@@ -1368,6 +1377,9 @@ void s23_render_frame_end(void)
     for (uint32_t n = 0; n < 0x8000; n++) { const uint32_t o = 2 * n + 1; snap->pens[n] = (uint32_t)pal[o] << 16 | (uint32_t)pal[0x10000 + o] << 8 | pal[0x20000 + o]; }
     { static long pf = -2, pb; if (pf == -2) { const char *e = getenv("S23_PALDUMP"); pf = -1; if (e) sscanf(e, "%ld:%lx", &pf, &pb); }   /* debug: $S23_PALDUMP=frame:base -- 256 pens */
       if (pf >= 0 && (long)rr_frame == pf) for (int n = 0; n < 256; n += 16) { fprintf(stderr, "[PAL] %04lX:", pb + n); for (int k = 0; k < 16; k++) fprintf(stderr, " %06X", snap->pens[(pb + n + k) & 0x7FFF]); fprintf(stderr, "\n"); } }
+    { static long da = -2, db; static uint32_t prev[0x8000]; static int have; if (da == -2) { const char *e = getenv("S23_PALDIFF"); da = -1; if (e) sscanf(e, "%ld:%ld", &da, &db); }   /* debug: $S23_PALDIFF=from:to -- the pens that changed since the frame before */
+      if (da >= 0 && (long)rr_frame >= da && (long)rr_frame <= db) { int n = 0; if (have) for (int k = 0; k < 0x8000; k++) if (snap->pens[k] != prev[k] && n++ < 24) fprintf(stderr, "[PALD] f%u %04X %06X -> %06X\n", rr_frame, k, prev[k], snap->pens[k]);
+          if (n > 24) fprintf(stderr, "[PALD] f%u ... %d pens\n", rr_frame, n); memcpy(prev, snap->pens, sizeof prev); have = 1; } }
     memcpy(snap->text, s23_vram_ptr(0x06800000u), sizeof snap->text);
     s23_text_scroll(snap->linexscroll, &snap->yscroll);
 	{ void s23_subs_patch(uint8_t *, const uint16_t *, uint16_t); s23_subs_patch(snap->text, snap->linexscroll, snap->yscroll); }   /* Angler King: the English drawn into the captions (src/s23_subs.c) */

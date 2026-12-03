@@ -219,11 +219,14 @@ static void dh_backup_ready(void)
  * black backdrop (0x8007C6E4), then only the rider's card on the right (0x8007C220) and, later, a little 3D window over the top left. The
  * board does not clear its picture between frames: what was drawn stays until drawn over (the arcade footage keeps the left half through
  * the whole bio). Here every frame starts blank, so the left half went black. Those quads are kept and drawn again in each later frame that
- * has no direct quad but the card (or none: the window frames), behind every model, until the game draws anything else. */
+ * has no direct quad but the card (or none: the window frames), behind every model, until the game draws anything else.
+ * THE WINDOW FRAMES (the rider's clip over the top left): the game draws only the clip -- not the card on the right nor the 3D rider in
+ * front of it, which stay on the arcade's screen as last drawn (the footage: the rider stands there, still, through the whole clip). The
+ * last frame that drew the card is kept too (the card and the models: the rider) and drawn again in each window frame. */
 #include "../../s23/src/s23_c435.h"
 static void dh_bio(s23_render_list *l)
 {
-    static s23_render_entry keep[4]; static int nkeep, active, frames;
+    static s23_render_entry keep[4], last[768]; static int nkeep, nlast, active, frames;
     int panels = 0, card = 0, other = 0;
     for (int i = 0; i < l->count; i++) {
         const s23_render_entry *e = &l->e[i];
@@ -235,15 +238,24 @@ static void dh_bio(s23_render_list *l)
         else if (!(e->d[1] == 0x0FFF && e->d[0] == 0x0FF0)) other++;     /* (the backdrop) */
     }
     if (panels) {                                       /* the bio's first frames: keep its quads (the panels and the backdrop) */
-        nkeep = 0;
+        nkeep = 0; nlast = 0;
         for (int i = 0; i < l->count && nkeep < 4; i++) if (l->e[i].type == S23_RE_DIRECT) keep[nkeep++] = l->e[i];
-        for (int k = 0; k < nkeep; k++) if (keep[k].d[1] == 0x0000) keep[k].d[1] = 0x0E00;   /* redrawn behind the models (direct_prio 7) */
+        for (int k = 0; k < nkeep; k++) if (keep[k].d[1] == 0x0000) { keep[k].d[1] = 0x0E5F; keep[k].d[0] = (uint16_t)((keep[k].d[0] & 0xF000) | 0x0FFF); }
+            /* redrawn behind the 3D models: direct_prio 7 (bits 9-11), one priority step further (bits 6-8 = 1) and the deepest depth step
+             * (0x1FFFF) -- behind every model, in front of the page's backdrop (priority 15). What stays on the board's screen is only what
+             * nothing draws over: in front of the 3D window's sky dome (as before) the name card's "Name / Signature" rows showed through
+             * the top of the rider's clip, where the arcade footage shows the clip's sky */
         active = 1; frames = 0;
         return;
     }
     if (!active) return;
     if (other || ++frames > 600) { active = 0; return; }
-    (void)card;
+    if (card) {                                         /* the rider's frames: remember the card and the models (the rider, in its own window on the right) */
+        nlast = 0;
+        for (int i = 0; i < l->count && nlast < 768; i++) { const s23_render_entry *e = &l->e[i];
+            if (e->type == S23_RE_DIRECT ? e->d[1] == 0x0F00 : e->type == S23_RE_MODEL)
+                last[nlast++] = *e; }
+    } else for (int k = 0; k < nlast && l->count < S23_RENDER_MAX; k++) l->e[l->count++] = last[k];   /* a window frame: they stay on screen */
     for (int k = 0; k < nkeep && l->count < S23_RENDER_MAX; k++) l->e[l->count++] = keep[k];
 }
 
@@ -333,40 +345,23 @@ static void dh_wide_fill(s23_render_list *l, int ex)
     }
 }
 
-/* THE LETTERS ("ready", "set", "go!", "time is up!", the ranking and name-entry initials): each one samples a patch of noise texels (pens 0-255
- * all over), so through the palette it came out as coloured static; on the arcade footage the letters are one colour. Drawn in one colour
- * here: the letter polygons sample the noise patch at u 0x1A0-0x200, v 0xF80-0xFE0 of page 0x1000 (the glyphs are models 7232 + letter,
- * "a" first). Colours from the footage (before the C404's gamma table, which the board applies after: about a square root): the race
- * words red-orange, "go!" orange-yellow, the initials on a whole-screen page green. */
-#define DH_GLYPH_A 7232
-static void dh_letter_words(s23_render_list *l)
-{
-    for (int i = 0; i < l->count; ) {
-        const int g = l->e[i].type == S23_RE_MODEL ? l->e[i].model - DH_GLYPH_A : -1;
-        if (g < 0 || g > 40) { i++; continue; }
-        int j = i, has_g = 0, has_o = 0;               /* a run of glyph entries: one word */
-        for (; j < l->count && l->e[j].type == S23_RE_MODEL && l->e[j].model >= DH_GLYPH_A && l->e[j].model <= DH_GLYPH_A + 40; j++) {
-            const int c = l->e[j].model - DH_GLYPH_A;
-            if (c == 'g' - 'a') has_g = 1; if (c == 'o' - 'a') has_o = 1;
-        }
-        const uint32_t rgb = l->e[i].vp_size_y == 240 && j - i <= 3 ? 0x019D31u   /* three letters on a whole-screen page: the ranking's initials */
-                           : (has_g && has_o && j - i <= 3) ? 0xE27106u : 0xCF1906u;
-        for (int k = i; k < j; k++) l->e[k].tag = rgb;
-        i = j;
-    }
-}
+/* THE LETTERS ("ready", "set", "go!", "time is up!", the ranking and name-entry initials; models 7232 + letter, "a" first): every polygon
+ * samples a patch of noise texels (u 0x1A0-0x200, v 0xF80-0xFE0 of page 0x1000, palette 0x1C -- coloured static, as MAME shows them); on
+ * the arcade footage each letter is ONE colour, and it changes: "ready / set / go!" flash, the ranking's initials fade from one colour to
+ * the next. The colour is a pen the game animates in palette bank 0, chosen by the model's texture-scroll offset (C435 state 4.2, "tx",
+ * the header's 0x200 bit): pen 0x80 + tx. Measured 2026-12-03: the race words are sent with tx 1 and pen 0x81 flips yellow / red every
+ * frame; the ranking's five rows with tx 2..6, pens 0x82-0x86 sliding green -> orange -> red over its pages, nothing else changing (the
+ * C435 states, palette 0x1C). So each glyph polygon is drawn in that pen (s23_game.h poly_solid 3). */
 static int dh_poly_solid(const void *ev, int tbase, int u0, int v0, int u1, int v1, uint32_t *rgb)
 {
     const s23_render_entry *e = (const s23_render_entry *)ev;
-    if (tbase == 0x1000 && u0 >= 0x1A0 && u1 <= 0x200 && v0 >= 0xF80 && v1 <= 0xFE0) { *rgb = e->tag ? e->tag : 0xCF1906u;
-        return 1; }
-    (void)v0; return 0;
+    if (tbase == 0x1000 && u0 >= 0x1A0 && u1 <= 0x200 && v0 >= 0xF80 && v1 <= 0xFE0) { *rgb = 0x80u + ((uint32_t)e->tx & 0x7Fu); return 3; }
+    return 0;
 }
 
 static void dh_list_hook(void *lv)
 {
     s23_render_list *l = (s23_render_list *)lv;
-    dh_letter_words(l);
     dh_bio(l);
     int s23_gl_wide(void); const int ex = s23_gl_wide();
     if (ex > 0) dh_wide_fill(l, ex);
@@ -385,7 +380,7 @@ const s23_game_t s23_game = {
     .wide_fill = 1,                               /* 16:9: full-screen picture models into the side strips (include/s23_game.h) */
     .wide_text_wrap = 1, .wide_text_wrap_y0 = 392,  /* 16:9: the text layer's black lines and the HUD's dithered strip (include/s23_game.h) */
     .direct_uv_edge = 1,                          /* the full-screen pictures without the next texel along their edges (include/s23_game.h) */
-    .poly_solid = dh_poly_solid,                  /* the letters in one colour (include/s23_game.h) */
+    .poly_solid = dh_poly_solid,                  /* the letters in one colour: palette pen 0x80 + their tx (include/s23_game.h) */
     .uv_edge = 1,                                 /* the title logo's right and bottom edge without the next texels (include/s23_game.h) */
     .shade_full = 1,                              /* the sky dome's bright rim (include/s23_game.h) */
     .rotary_diff = 1,                             /* the pedal encoder: counts since the last read (include/s23_game.h) */
