@@ -13,8 +13,10 @@ Ported to this fork from [spacestate1's namco22-decompile 0.11.0](https://github
 the translated H8 and AMC programs, the AMC board model): the game runs on `../s23`, with the fork's display options (the 3D texture filters
 -- bilinear, sharp bilinear, trilinear, sharp trilinear, anisotropic 2x-16x -- widescreen, motion smoothing) and fixes of its own:
 
-- on the result screen only the stadium behind fades; the rider, the bike and the mechanic stay solid, not see-through as in MAME
-  (`alpha_entry`, src/mx_game.c -- to be checked against arcade footage);
+- on the result screen the stadium and the sky fade; the rider, the bike and the mechanic stay solid, not see-through as in MAME
+  (`alpha_entry`, src/mx_game.c -- as the arcade footage of a lost race shows); the attract's jet fly-over fades the sky and the
+  desert evenly with the rest;
+- widescreen: the Top 6 pages' checkered floor reaches the wide edges (one more ring of its tiles);
 - **the attract's film plays** (black in MAME too). It is in the data ROM (0x08D00000-0x08FC5490: a table of 266 compressed frames), and
   the game decodes it into the text layer's character RAM, a slice at a time, "while the beam counter < 485", from just after vblank.
   The counter on this board is a plain line count that starts at vblank (as on Evolution 2), not MAME's `line * 2 | vblank`: there it

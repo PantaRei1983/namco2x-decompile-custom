@@ -61,15 +61,53 @@ int mx_amc_run_check(const uint8_t *rom, uint32_t size);
 void mx_amc_run_trap(struct f2mc_cpu *c) { void s23_amc_trap(struct f2mc_cpu *); s23_amc_trap(c); }
 
 #include "../../s23/src/s23_c435.h"
-/* THE RESULT SCREEN'S FADE: the game sets the C404 polygon alpha (0xBC, colour 0) on the result screen only. MAME's rule fades every
- * polygon whose colour is not 0 -- the stadium, but also the rider, the bike and the mechanic, which looked like ghosts. Until arcade
- * footage settles it, only the scenery fades: the people and the bike stand a few metres from the camera (view-space translation
- * under 3000), the stadium's pieces 80000 and more away */
+/* THE POLYGON ALPHA FADES (the C404 polygon alpha, colour 0): the result screen and the attract's jet fly-over. MAME's rule fades every
+ * polygon whose colour is not 0. The arcade footage of the result screen (lost race, 6th of 17) shows the rider, the bike and the mechanic
+ * solid in front of a darkened stadium under a black sky: entries a few metres from the camera (view-space translation under 16384: the
+ * people and the bike stand ~3000 away, the stadium's pieces 80000 and more) stay solid. Not the sky-and-ground dome (model 411), which is
+ * placed AT the camera (translation 0, 0, 0): it fades with the rest -- the result screen's sky goes black, and on the jet fly-over the sky
+ * and the desert dissolve evenly with the mountains (the footage), where kept solid they stayed bright and then vanished at once */
 static int mx_alpha_entry(const void *entry)
 {
     const s23_render_entry *e = entry;
+    if (e->v[0] == 0 && e->v[1] == 0 && e->v[2] == 0) return 1;
     const double x = e->v[0], y = e->v[1], z = e->v[2];
     return x * x + y * y + z * z > 16384.0 * 16384.0;
+}
+
+/* WIDESCREEN: the attract's Top 6 pages lie on a checkered floor of tiles (model 14291, a 5 x 5 grid the game scrolls), made for the
+ * 4:3 view -- in 16:9 the far top right corner showed the black past the grid. With a wide picture, one more ring of tiles around the grid
+ * (the same lattice: the steps between neighbouring tiles, the same matrix), so the floor reaches the wide edges. 4:3: untouched. */
+#define MX_FLOOR_TILE 14291
+static void mx_list_hook(void *lv)
+{
+    int s23_gl_wide(void); if (s23_gl_wide() <= 0) return;
+    s23_render_list *l = (s23_render_list *)lv;
+    int idx[64], n = 0;
+    for (int i = 0; i < l->count && n < 64; i++) if (l->e[i].type == S23_RE_MODEL && l->e[i].model == MX_FLOOR_TILE) idx[n++] = i;
+    if (n < 4) return;
+    const s23_render_entry *e0 = &l->e[idx[0]];
+    int32_t a[3] = { 0, 0, 0 }, b[3] = { 0, 0, 0 };   /* the two lattice steps: to the next tile of the column, to the next column (same row) */
+    int ka = -1, kb = -1; long bd = 0;
+    for (int k = 1; k < n; k++) { const s23_render_entry *e = &l->e[idx[k]];
+        if (e->v[0] == e0->v[0]) { if (ka < 0) ka = k; continue; }
+        const long d = (long)abs(e->v[0] - e0->v[0]) * 4 + labs((long)(e->v[1] - e0->v[1])) + labs((long)(e->v[2] - e0->v[2]));
+        if (kb < 0 || d < bd) { kb = k; bd = d; } }
+    if (ka < 0 || kb < 0) return;
+    for (int c = 0; c < 3; c++) { a[c] = l->e[idx[ka]].v[c] - e0->v[c]; b[c] = l->e[idx[kb]].v[c] - e0->v[c]; }
+    int32_t have[192][3]; int nh = 0;
+    for (int k = 0; k < n; k++) { for (int c = 0; c < 3; c++) have[nh][c] = l->e[idx[k]].v[c]; nh++; }
+    const int base = n;
+    for (int k = 0; k < base; k++)
+        for (int da = -1; da <= 1; da++) for (int db = -1; db <= 1; db++) {
+            if (!da && !db) continue;
+            int32_t q[3]; for (int c = 0; c < 3; c++) q[c] = l->e[idx[k]].v[c] + da * a[c] + db * b[c];
+            int dup = 0; for (int h = 0; h < nh && !dup; h++) dup = abs(have[h][0] - q[0]) < 16 && abs(have[h][1] - q[1]) < 16 && abs(have[h][2] - q[2]) < 16;
+            if (dup || nh >= 192 || l->count >= S23_RENDER_MAX) continue;
+            s23_render_entry c = l->e[idx[k]]; memcpy(c.v, q, sizeof q);
+            l->e[l->count++] = c;
+            memcpy(have[nh++], q, sizeof q);
+        }
 }
 
 const s23_game_t s23_game = {
@@ -92,7 +130,8 @@ const s23_game_t s23_game = {
     .wave = { "mg1wavel.2c", "mg1waveh.2a" },
     .rom_amc = rom_amc, .amc_run = mx_amc_run, .amc_check = mx_amc_run_check,
     .controls = S23_CTL_BIKE,
-    .alpha_entry = mx_alpha_entry,                /* the result screen: the stadium fades, the rider, bike and mechanic stay solid */
+    .alpha_entry = mx_alpha_entry,                /* the polygon alpha fades: not the rider, bike and mechanic on the result screen */
+    .list_hook = mx_list_hook,                    /* widescreen: the Top 6 pages' checkered floor out to the wide edges */
     .cmode1_over_text = 1,                        /* the film's letter masks over the film (../s23/include/s23_game.h) */
     .beam_plain = 1,                              /* the attract film: the beam counter as a plain line count (../s23/include/s23_game.h) */
     .beam_wait_lo = 0x8005BF38u, .beam_wait_hi = 0x8005BF38u, .beam_wait_ra = 0x80000C3Cu,   /* the main loop's "wait for line 520"
