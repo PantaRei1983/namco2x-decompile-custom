@@ -90,10 +90,11 @@ extern uint32_t rr_frame;
 #define GP_IN_RIGHT     0x0800
 
 /* MAME namco_asca_1_device::in_r with 500 GP's JVS_PLAYER1 */
+static int gp_cabinet_run(void);
 static uint8_t gp_asca_in(int n, int test_on)
 {
     const uint16_t in = s23_inputs;
-    const int deluxe = 0;                          /* bit 8: Standard cabinet */
+    const int deluxe = gp_cabinet_run();           /* bit 8: 1 = Standard, 0 = Deluxe (500GP Display Options > Cabinet) */
     switch (n) {
     case 0: return (uint8_t)~((!!(in & GP_IN_START)) << 3 | (!!(in & GP_IN_SEL_DOWN)) << 2 | (!!(in & GP_IN_SEL_UP)) << 1 | test_on);
     case 1: return (uint8_t)~((!deluxe) << 1 | (!!(in & GP_IN_VIEW)) << 0);
@@ -273,6 +274,32 @@ static void gp_draw_load(void)
     const char *e = getenv("GP_WIDE"); if (e) gp_wide = atoi(e);    /* tests */
     gp_wide = gp_wide != 0;
 }
+/* THE CABINET TYPE (MAME's "Cabinet" setting, JVS_PLAYER1 bit 8): the game reads it from the I/O board every frame (the switch word
+ * at 0x80172E90, bit 0) and plays differently in the Deluxe cabinet, the one whose bike the player moves bodily:
+ *   - before the selections, "Motorcycle lock will be released. N more seconds" and "Watch out for your near front!";
+ *   - after them, a PRACTICE session teaching the moving bike ("Keep your feet on the step", "Heave or swing the motorcycle left and
+ *     right"; the View button cancels it);
+ *   - the View button's camera settings: the handler at 0x80066290 steps through five, the Standard cabinet skips the fourth (a
+ *     test run: Deluxe switched between the chase view and the rider's eye);
+ *   - its own scale for the bike's outputs (0x8007F924..: the drive the Deluxe frame has, nothing to see here).
+ * Checked in a window (GP_DELUXE=1): attract, selections, practice and a race run as with the Standard cabinet, nothing waits on the
+ * Deluxe frame's hardware.
+ * Read at power-on only: switching it in the middle of a game would leave the game's flow half in one cabinet and half in the other,
+ * so a change in the menu waits for File > Restart. Config: cabinet = 0 (Standard, the default, as MAME) / 1 (Deluxe). */
+static int gp_cab_cfg = -1, gp_cab_on = -1;
+static void gp_cab_load(void)
+{
+    if (gp_cab_cfg >= 0) return;
+    gp_cab_cfg = eng_cfg_int("cabinet", 0) != 0;
+}
+static int gp_cabinet_run(void)
+{
+    if (gp_cab_on < 0) {
+        gp_cab_load(); gp_cab_on = gp_cab_cfg;
+        const char *e = getenv("GP_DELUXE"); if (e) gp_cab_on = atoi(e) != 0;    /* tests */
+    }
+    return gp_cab_on;
+}
 static float gp_f32(uint32_t a) { const uint32_t v = rr_read(a, 4); float f; memcpy(&f, &v, 4); return f; }
 static inline int32_t gp_s16(uint32_t v) { return (int16_t)(uint16_t)v; }
 static int gp_cull_native(int wide, uint16_t *out, int cap)   /* -> the count; out = the models (wide 0: the arcade's exact rule) */
@@ -341,18 +368,28 @@ void gp_cull_hook(void)
     if (rr_return(t)) return;
     rr_jump(t, 0x80072848U);
 }
-static int gp_opt_rows(void) { return 1; }
+static int gp_opt_rows(void) { return 2; }
 static void gp_opt_text(int row, char *l, size_t ln, char *v, size_t vn)
 {
-    (void)row; gp_draw_load();
-    snprintf(l, ln, "Wide sides"); snprintf(v, vn, "%s", gp_wide ? "on: scenery across the whole widescreen" : "off: the arcade's 4:3 view");
+    gp_draw_load(); gp_cab_load();
+    if (row == 0) { snprintf(l, ln, "Wide sides"); snprintf(v, vn, "%s", gp_wide ? "on: scenery across the whole widescreen" : "off: the arcade's 4:3 view"); return; }
+    snprintf(l, ln, "Cabinet");
+    snprintf(v, vn, "%s%s", gp_cab_cfg ? "Deluxe (the moving bike)" : "Standard", gp_cab_cfg != gp_cabinet_run() ? " -- after File > Restart" : "");
 }
-static void gp_opt_change(int row, int dir) { (void)row; (void)dir; gp_draw_load(); gp_wide = !gp_wide; eng_cfg_set_int("wide_sides", gp_wide); }
+static void gp_opt_change(int row, int dir)
+{
+    (void)dir;
+    if (row == 0) { gp_draw_load(); gp_wide = !gp_wide; eng_cfg_set_int("wide_sides", gp_wide); return; }
+    gp_cab_load(); gp_cab_cfg = !gp_cab_cfg; eng_cfg_set_int("cabinet", gp_cab_cfg);
+}
 static void gp_opt_notes(void (*line)(const char *, ...))
 {
     line("Wide sides: the trackside scenery is drawn across the whole widescreen");
     line("picture. Off = as the arcade, which keeps only what lies inside the 4:3");
     line("view: in widescreen, objects pop in at the side edges. Applied at once.");
+    line("Cabinet: Deluxe = the cabinet with the bike you move bodily: the bike-lock");
+    line("countdown before the selections, a practice session after them (View");
+    line("skips it), its own camera views. Takes effect after File > Restart.");
 }
 #include "eng_ui.h"
 static const eng_ui_page gp_opt_page = { "500GP Display Options", 620, 130, 26, gp_opt_rows, NULL, NULL, gp_opt_text, gp_opt_change, gp_opt_notes };
@@ -422,7 +459,7 @@ const s23_game_t s23_game = {
                                                    * (gp_list_hook); the generic move caught the scenery passing at the projection's depth (~554): wall
                                                    * pieces and boards jumped sideways (Jerez's start: a piece of the sponsor wall gone, flicker at the sides) */
     .list_hook = gp_list_hook,
-    .menu_pages = gp_menu_pages,                  /* 500GP Display Options: Wide sides (gp_cull_hook) */
+    .menu_pages = gp_menu_pages,                  /* 500GP Display Options: Wide sides (gp_cull_hook), Cabinet (gp_cabinet_run) */
     .wide_text_wrap_fn = gp_wide_text_wrap,       /* 16:9: the title's checkered bands into the sides */                    /* widescreen: the race HUD out to the edges */
     .vp_sticky_win = 1,                           /* the tachometer needle kept in its window (s23_game.h) */
     .uv_clamp = 1,                                /* GPU: no stray texel along the sky pieces' edges (s23_game.h) */

@@ -33,5 +33,9 @@ Calibrate them once in the test menu (F2) the first time, like on the cabinet.
 - **500GP Display Options > Wide sides** (on by default): the trackside scenery across the whole widescreen picture. Off = the
   arcade, which keeps only what lies inside the 4:3 view, so in widescreen objects pop in at the side edges. `wide_sides = 0 / 1`
   in 500gp.cfg.
+- **500GP Display Options > Cabinet** (Standard by default, as MAME): Deluxe is the cabinet whose bike you move bodily. The
+  game then shows the bike-lock countdown ("Motorcycle lock will be released") before the selections, a PRACTICE session
+  after them (the View button skips it) and handles the camera views its own way. Takes effect after File > Restart. `cabinet = 0 / 1`
+  in 500gp.cfg. (On the real board this is a wire of the cabinet's JVS harness, not a test-menu setting.)
 - **Display > Depth "exact"**: figures standing behind the pit wall stay behind it (with the default order, the official on
   the Jerez grid shows in front of the wall's namco board).
