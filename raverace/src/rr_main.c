@@ -505,10 +505,12 @@ static link_host_game link_game = { "RR", link_raise, link_deliver, link_report,
  * code the shipped lifted program lacks. */
 void rr_jump(uint32_t t, uint32_t at);
 extern bool (*rr_trap_hook)(uint32_t at, uint32_t target, const char *what);
+static void odd_jump(uint32_t at, uint32_t t);
 static bool unknown_jump(uint32_t at, uint32_t t, const char *what)
 {
     const rr_game_t *g = g_rr_game;
     if (strncmp(what, "jump", 4)) return false;
+    if (g->odd_jump_restart && (t & 1)) odd_jump(at, t);
     if (g->ram_code_size && t >= g->ram_code_at && t - g->ram_code_at + 16 <= g->ram_code_size) {
         const uint32_t r = g->ram_code_rom + (t - g->ram_code_at);
         bool same = true;
@@ -551,6 +553,19 @@ static void on_fatal(const char *why)
     snprintf(msg, sizeof msg, "%s stopped.\n\n%s\n\nPlease report it with %s -- they replay this session up to the crash.",
              fatal_title, why, kept[0] ? kept : (fatal_log[0] ? fatal_log : "the log file beside the program"));
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, fatal_title, msg, NULL);
+}
+/* rr_game_t odd_jump_restart: the program jumped to an odd address. The 68020 takes an address error; its vector is the reset's, so the
+ * board starts again -- Victory Lap's test menu, OTHERS, its first test left with SHIFT DOWN: the test's own printer has overwritten the
+ * menu's item number (A6+0x4106, its text row), and the menu's next jump reads its table far past the end (0x30EBC -> 0x40000017).
+ * A window restarts the program, as the board would (the EEPROM saved first); a test run stops, as before. */
+static void odd_jump(uint32_t at, uint32_t t)
+{
+    if (rr_read(3 * 4, 4) != rr_read(4, 4)) return;                       /* the address-error vector is not the reset's: not handled */
+    fprintf(stderr, "[RR] frame %u: 0x%06X jumps to 0x%08X, an odd address: the 68020's address error, whose vector is the reset -- %s\n",
+            rr_frame, at, t, fatal_windowed ? "the board starts again" : "(a test run: it would restart)");
+    if (!fatal_windowed) return;
+    link_before_restart();
+    link_host_relaunch();
 }
 static void on_signal(int sig)
 {

@@ -79,6 +79,7 @@ static const rr_game_t vl = {
     .link_ee_init = vl_ee_init, .nlink_ee_init = 2,
     .link_max_cabinets = 4,                           /* the game numbers 8, but 8 linked windows were all over the place in the user's test (2026-11-16): 4 for now */
     .ram_code_at = 0x10010000, .ram_code_rom = 0x50000, .ram_code_size = 0x8000,   /* its program 0x50000.. copied to work RAM and run there (measured: 0x10010000..0x10017DF0 = ROM) */
+    .odd_jump_restart = true,                         /* test menu > OTHERS, the first test left with SHIFT DOWN: the board restarts (rr_main.c odd_jump) */
 };
 const rr_game_t *g_rr_game = &vl;
 

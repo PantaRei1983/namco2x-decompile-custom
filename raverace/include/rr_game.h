@@ -133,6 +133,9 @@ typedef struct {
     const rr_cam_t *cams; int ncams;                  /* our fork: extra camera views (rr_cam_t above); 0 = none, the View button goes to the game */
     const rr_cam_word_t *cam_restore; int ncam_restore;
     bool (*cam_allowed)(void);
+    /* A JUMP TO AN ODD ADDRESS (our fork): the 68020 takes an address error, and when its vector is the reset's (all of Victory Lap's
+     * vectors are 0x47C) the board starts again. 1 = do as the board: a window restarts the program (rr_main.c odd_jump); 0 = stop. */
+    bool odd_jump_restart;
 } rr_game_t;
 
 extern const rr_game_t *g_rr_game;
