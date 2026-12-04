@@ -296,6 +296,10 @@ static void state_set(uint16_t type, const uint16_t *p, uint16_t header)
                 const int yb = (int)((a13 > 0.f ? a14 / a13 : a14) * a23 + 0.5f);
                 if (yb > vp_size_y && yb < 1024) vp_ext_y = (int16_t)(yb - vp_size_y);
             }
+        } else if (clip_line == 0 && s23_game.vp_zero_closed && clip_data[2] != 0.f && clip_data[23] != 0.f && (clip_data[9] == 1.f || clip_data[9] == -1.f)) {
+            vp_size_y = 0; vp_ext_y = 0;                  /* (s23_game.h vp_zero_closed) top and bottom at the centre line: a window of no height */
+            { const float a0 = clip_data[0] < 0 ? -clip_data[0] : clip_data[0], a2 = clip_data[2] < 0 ? -clip_data[2] : clip_data[2], a23 = clip_data[23] < 0 ? -clip_data[23] : clip_data[23];
+              vp_size_x = (int16_t)((a0 > 0.f ? a2 / a0 : a2) * a23 + 0.5f); }
         } else if (clip_line == 0 && (clip_data[9] > 1.5f || clip_data[9] < -1.5f)) {
             /* a CLOSED window: unnormalised planes with no depth term (Panic Park's RULE monitor shutting: top y <= 0, bottom y >= 0, fov 1) --
              * nothing of it shows. MAME keeps the last viewport, and the monitor's chick animation filled the screen over the roulette */

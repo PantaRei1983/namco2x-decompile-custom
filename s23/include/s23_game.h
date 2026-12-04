@@ -105,6 +105,11 @@ typedef struct {
     int vp_clip_asym;                             /* 1 = the clip window's bottom edge is the C435 clip set's own bottom plane, not the mirror of the top one
                                                    * (Downhill Bikers: the race view is centred 32 lines up, 208 lines above it and 272 below -- MAME's
                                                    * symmetric window left the bottom 64 lines empty in the start fly-over, where the HUD bar is not up yet) */
+    int vp_zero_closed;                           /* 1 = a clip set whose top and bottom planes stand at the centre line (y term 0, normal 1) is a window of
+                                                   * no height -- nothing shows -- instead of a set ignored (the window before it kept). Downhill Bikers'
+                                                   * CONTROLS: for 48 frames before the race clip's box opens (from 160 x 16, growing) the game sends its
+                                                   * set at height 0; kept at the full-screen size before it, the race filled the left of the page over the
+                                                   * dummy getting on the bike, where the arcade shows only the dummy */
     int rotary_diff;                              /* 1 = the ASCA-3 rotary register reads the counts since the last read (MAME's rotary_diff_r), not Angler
                                                    * King's running count: Downhill Bikers' sub-CPU passes the byte on as the pedal speed (0x044034B0) --
                                                    * a running count read as a speed that climbed and flipped to full reverse every 256 counts */

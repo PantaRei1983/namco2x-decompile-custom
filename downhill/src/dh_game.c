@@ -359,10 +359,55 @@ static int dh_poly_solid(const void *ev, int tbase, int u0, int v0, int u1, int 
     return 0;
 }
 
+/* THE FILM'S COLLAGE (the attract's riding film, after the woods run): four little windows open one after the other in the corners -- top
+ * right, top left, bottom left, bottom right -- then one grows from the middle back to the full screen. The game draws only the window of
+ * the moment and nothing else (no backdrop): on the board, which does not clear its picture between frames (dh_bio above), the last
+ * full-screen picture of the film stays around them and every window keeps its last picture when the next one opens (the arcade footage).
+ * Here every frame starts blank: each window stood alone on black. So in a frame whose models are all inside windows and which has no
+ * direct quad, the last full-screen frame's models are drawn again behind everything (vp_prio 7: the furthest key, include/s23_game.h
+ * prio_vpp) and each earlier window's last models in front of them (6), each still clipped to its own window; a frame with a direct quad
+ * or a full-screen model is drawn as it is and becomes the new picture to keep. */
+static int dh_win_full(const s23_render_entry *e) { return e->vp_size_x == 320 && e->vp_size_y == 240 && !e->vp_offset_x && !e->vp_offset_y; }
+static int dh_win_same(const s23_render_entry *a, const s23_render_entry *b)
+{ return a->vp_size_x == b->vp_size_x && a->vp_size_y == b->vp_size_y && a->vp_offset_x == b->vp_offset_x && a->vp_offset_y == b->vp_offset_y; }
+static void dh_collage(s23_render_list *l)
+{
+    enum { NBG = 1500, NWIN = 6, NWE = 700 };
+    static s23_render_entry bg[NBG], win[NWIN][NWE]; static int nbg, nwin, nwe[NWIN];
+    int direct = 0, full = 0, part = 0;
+    for (int i = 0; i < l->count; i++) { const s23_render_entry *e = &l->e[i];
+        if (e->type != S23_RE_MODEL) { direct++; continue; }
+        if (dh_win_full(e)) full++; else part++; }
+    static int lg = -1; if (lg < 0) lg = getenv("DH_COLLAGE_LOG") != NULL;
+    if (lg) { extern uint32_t rr_frame; fprintf(stderr, "[COLLAGE] f%u direct %d full %d window %d kept %d + %d windows\n", rr_frame, direct, full, part, nbg, nwin); }
+    if (direct || (full && part) || (!full && !part)) { nbg = nwin = 0; return; }
+    if (full) {                                         /* a full-screen picture: the one to keep */
+        nbg = 0; nwin = 0;
+        for (int i = 0; i < l->count && nbg < NBG; i++) bg[nbg++] = l->e[i];
+        return;
+    }
+    if (!nbg) return;                                   /* windows with no film picture before them: not the collage */
+    const int n0 = l->count;
+    for (int k = 0; k < nbg && l->count < S23_RENDER_MAX; k++) { l->e[l->count] = bg[k]; l->e[l->count++].vp_prio = 0x27; }
+    for (int w = 0; w < nwin; w++) {
+        int now = 0; for (int i = 0; i < n0 && !now; i++) now = dh_win_same(&l->e[i], &win[w][0]);
+        if (now) continue;                              /* this window is drawn anew */
+        for (int k = 0; k < nwe[w] && l->count < S23_RENDER_MAX; k++) { l->e[l->count] = win[w][k]; l->e[l->count++].vp_prio = 0x26; }
+    }
+    for (int i = 0; i < n0; i++) {                      /* remember this frame's windows */
+        int w = 0; while (w < nwin && !dh_win_same(&l->e[i], &win[w][0])) w++;
+        if (w == nwin) { if (nwin == NWIN) continue; nwe[nwin++] = 0; }
+        int done = 0; for (int j = 0; j < i && !done; j++) done = dh_win_same(&l->e[j], &l->e[i]);
+        if (!done) nwe[w] = 0;                          /* the first of this window's entries in this frame: start its list again */
+        if (nwe[w] < NWE) win[w][nwe[w]++] = l->e[i];
+    }
+}
+
 static void dh_list_hook(void *lv)
 {
     s23_render_list *l = (s23_render_list *)lv;
     dh_bio(l);
+    dh_collage(l);
     int s23_gl_wide(void); const int ex = s23_gl_wide();
     if (ex > 0) dh_wide_fill(l, ex);
 }
@@ -375,7 +420,10 @@ const s23_game_t s23_game = {
     .prio_vpp = 1,                                /* the CONTROLS pages' race clip over the frame (include/s23_game.h) */
     .no_depth = 1,                                /* Display > Depth not offered: no change here, and its bands are 7 bits */
     .direct_prio = 1,                             /* the rider cards behind the riders (include/s23_game.h) */
+    .direct_cmode1_over_text = 1,                 /* the attract's striped title boxes (colour mode 1) over the text layer: HOW TO RIDE THE BICYCLE's
+                                                   * scanline shade (text-layer rows) no longer crosses its title box's top and bottom (the arcade video) */
     .vp_clip_asym = 1,                            /* the race view down to the bottom line (include/s23_game.h) */
+    .vp_zero_closed = 1,                          /* CONTROLS: no race clip before its box opens (include/s23_game.h) */
     .backup_ready = dh_backup_ready, .list_hook = dh_list_hook,
     .wide_fill = 1,                               /* 16:9: full-screen picture models into the side strips (include/s23_game.h) */
     .wide_text_wrap = 1, .wide_text_wrap_y0 = 392,  /* 16:9: the text layer's black lines and the HUD's dithered strip (include/s23_game.h) */
