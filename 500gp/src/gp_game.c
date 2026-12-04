@@ -94,7 +94,7 @@ static int gp_cabinet_run(void);
 static uint8_t gp_asca_in(int n, int test_on)
 {
     const uint16_t in = s23_inputs;
-    const int deluxe = gp_cabinet_run();           /* bit 8: 1 = Standard, 0 = Deluxe (500GP Display Options > Cabinet) */
+    const int deluxe = gp_cabinet_run();           /* bit 8: 1 = Standard, 0 = Deluxe (500GP Options > Cabinet) */
     switch (n) {
     case 0: return (uint8_t)~((!!(in & GP_IN_START)) << 3 | (!!(in & GP_IN_SEL_DOWN)) << 2 | (!!(in & GP_IN_SEL_UP)) << 1 | test_on);
     case 1: return (uint8_t)~((!deluxe) << 1 | (!!(in & GP_IN_VIEW)) << 0);
@@ -248,7 +248,7 @@ static int gp_over_text_entry(const void *ev) { const s23_render_entry *e = ev; 
 
 static void gp_vblank(void) { gp_controls_frame(); }   /* once a frame, at the vertical blank: what the recording keeps (s23_game.rec_analog) */
 
-/* ---- WIDE SIDES (500GP Display Options > Wide sides; a deliberate change, "off" = the arcade) -----------------------------------
+/* ---- WIDE SIDES (500GP Options > Wide sides; a deliberate change, "off" = the arcade) -----------------------------------
  * FUN_80072614 picks the trackside scenery to draw each frame (the 2026-12-02 study, frames 9140-9160 of the user's Jerez race):
  *   - the course position (gp-0x5EE0 / 32, 0..0xAF) chooses a PRE-MADE list of objects (table gp-0x57F0: halfword indices, -1 ends);
  *   - each object (gp-0x57EC + 12 * index: +2 its model, +4 / +8 its x / z) is kept if it lies inside a WEDGE: the camera's heading
@@ -265,7 +265,7 @@ static void gp_vblank(void) { gp_controls_frame(); }   /* once a frame, at the v
 #include "eng_cfg.h"
 void L_80072614_at(uint32_t pc);
 void rr_jump(uint32_t t, uint32_t at);
-static int gp_wide = -1;                                      /* 500GP Display Options: Wide sides 0 / 1 */
+static int gp_wide = -1;                                      /* 500GP Options: Wide sides 0 / 1 */
 static void gp_draw_load(void)
 {
     if (gp_wide >= 0) return;
@@ -392,7 +392,7 @@ static void gp_opt_notes(void (*line)(const char *, ...))
     line("skips it), its own camera views. Takes effect after File > Restart.");
 }
 #include "eng_ui.h"
-static const eng_ui_page gp_opt_page = { "500GP Display Options", 620, 130, 26, gp_opt_rows, NULL, NULL, gp_opt_text, gp_opt_change, gp_opt_notes };
+static const eng_ui_page gp_opt_page = { "500GP Options", 620, 130, 26, gp_opt_rows, NULL, NULL, gp_opt_text, gp_opt_change, gp_opt_notes };
 static void gp_menu_pages(void) { eng_ui_add_page(&gp_opt_page); }
 static uint16_t gp_analog(int ch)
 {
@@ -459,7 +459,7 @@ const s23_game_t s23_game = {
                                                    * (gp_list_hook); the generic move caught the scenery passing at the projection's depth (~554): wall
                                                    * pieces and boards jumped sideways (Jerez's start: a piece of the sponsor wall gone, flicker at the sides) */
     .list_hook = gp_list_hook,
-    .menu_pages = gp_menu_pages,                  /* 500GP Display Options: Wide sides (gp_cull_hook), Cabinet (gp_cabinet_run) */
+    .menu_pages = gp_menu_pages,                  /* 500GP Options: Wide sides (gp_cull_hook), Cabinet (gp_cabinet_run) */
     .wide_text_wrap_fn = gp_wide_text_wrap,       /* 16:9: the title's checkered bands into the sides */                    /* widescreen: the race HUD out to the edges */
     .vp_sticky_win = 1,                           /* the tachometer needle kept in its window (s23_game.h) */
     .uv_clamp = 1,                                /* GPU: no stray texel along the sky pieces' edges (s23_game.h) */
