@@ -316,7 +316,7 @@ static int finish(poly *p, const s23_render_entry *e, int hsort, uint32_t polysh
       if (vm != 4 && (wl || vm == 5)) p->zkey |= (uint32_t)(7 - layer) << 25; }
     p->index = (uint32_t)GNPOLY;
     p->vp_size_x = e->vp_size_x; p->vp_size_y = e->vp_size_y; p->vp_offset_x = e->vp_offset_x; p->vp_offset_y = e->vp_offset_y; p->vp_ext_y = e->vp_ext_y;
-    p->clip43 = e->clip43;
+    p->clip43 = e->clip43; p->wide_ext = e->wide_ext;
     p->entry = (int)(e - FS->list.e); p->nodepth = 0; p->flat = e->type != S23_RE_MODEL; p->model = e->type == S23_RE_MODEL ? e->model : -1; p->role = p->model >= 0 && s23_game.depth_role ? s23_game.depth_role(p->model) : 0;
     return 1;
 }
@@ -445,6 +445,7 @@ static void render_model(const s23_render_entry *e)
               if (lg && cmode >= 2 && e->model >= 0 && e->model < 0x8000 && !(seen[e->model] & (1 << (cmode & 7)))) { seen[e->model] |= (uint8_t)(1 << (cmode & 7));
                   fprintf(stderr, "[CMODE] f%u model %d cmode %d tbase %05X color %02X type %08X\n", rr_frame, e->model, cmode, tbase, color, type); } }
             effects(p, color, (int)((type >> 21) & 1), (int)h, (int)((h >> 31) & 1));
+            p->keyed = 0; p->shadow = p->blend && s23_game.shadow_once && s23_game.shadow_once(e->model, p->color_base, p->tbase);   /* (s23_game.h) */
             p->noalpha = 0; if (s23_game.alpha_entry && !s23_game.alpha_entry(e)) { p->alpha_enabled = 0; p->noalpha = 1; }   /* the game's own: no alpha here,
                * not even on its pen-0 texels (the C404 alpha pen: Motocross Go!'s result screen showed the rider and the mechanic partly see-through) */
             if (s23_game.over_text && s23_game.over_text(e->model)) p->prioverchar = 7;   /* the game's own: over the text layer */
@@ -501,7 +502,7 @@ static void render_immediate(const s23_render_entry *e)
           (unsigned)q->u[0], (unsigned)q->v[0], (unsigned)q->u[1], (unsigned)q->v[1], (unsigned)q->u[2], (unsigned)q->v[2], (unsigned)q->i[0], (unsigned)q->i[1]); }
     p->blend = (int)((h >> 10) & 1);
     if (p->n >= 3 && finish(p, e, 2, q->zbias, 16, 0xFFFF, 0xFFFE0000u)) {
-        p->stencil = (int)((h >> 11) & 1); p->cmode = 0; p->tbase = 0; p->boost = boost; p->solid = 0; p->uvslack = 0; p->uvhalf = 0.f; p->noalpha = 0; p->zsub = 0;
+        p->stencil = (int)((h >> 11) & 1); p->cmode = 0; p->tbase = 0; p->boost = boost; p->solid = 0; p->uvslack = 0; p->uvhalf = 0.f; p->noalpha = 0; p->zsub = 0; p->keyed = 0; p->shadow = 0;
         for (int i = 1; i < ne && i < 4; i++) if (q->z[i] != q->z[0]) p->flat = 0;   /* corners at different depths: 3D (s23_poly.flat) */
         /* THE PHOTO SQUARE of an immediate (Gunmen Wars' diamond graph: u 0x8000-0x8080, v 0xF000-0xF080 -- u bit 15 set, the area starting
          * at u 0, v 0xF000): drawn from the photo page's 128 x 128 player picture, as the team select's model slot. Only that square: the
@@ -524,7 +525,7 @@ static void render_direct(const s23_render_entry *e)
     static const int idx[2][3] = { { 0, 1, 2 }, { 0, 2, 3 } };
     { static long df = -2; if (df == -2) { const char *ev = getenv("S23_DIRECTDUMP"); df = ev ? atol(ev) : -1; }   /* debug: $S23_DIRECTDUMP=<frame>: each direct quad's header and corners */
       extern uint32_t rr_frame; if (df >= 0 && (long)rr_frame == df) { fprintf(stderr, "[DQ] entry %d hdr %04X %04X %04X %04X  z", (int)(e - FS->list.e), d[0], d[1], d[2], d[3]);
-          for (int j = 0; j < 4; j++) fprintf(stderr, " (%d,%d m%04X e%02X)", (int16_t)d[4 + j * 6 + 2], (int16_t)d[4 + j * 6 + 3], d[4 + j * 6 + 5], d[4 + j * 6 + 4] & 0x3F); fprintf(stderr, "\n"); } }
+          for (int j = 0; j < 4; j++) fprintf(stderr, " (%d,%d uv %d,%d m%04X e%02X)", (int16_t)d[4 + j * 6 + 2], (int16_t)d[4 + j * 6 + 3], d[4 + j * 6 + 0], d[4 + j * 6 + 1], d[4 + j * 6 + 5], d[4 + j * 6 + 4] & 0x3F); fprintf(stderr, "\n"); } }
     for (int t = 0; t < 2 && GNPOLY < MAX_POLYS; t++) {
         poly *p = &GPOLYS[GNPOLY];
         p->n = 3;
@@ -557,7 +558,7 @@ static void render_direct(const s23_render_entry *e)
         p->tbase = (d[2] & 0xF) << 12 | ((d[2] >> 7) & 1) << 16;
         p->cmode = (d[2] & 0x70) >> 4;
         p->vp_size_x = e->vp_size_x; p->vp_size_y = e->vp_size_y; p->vp_offset_x = e->vp_offset_x; p->vp_offset_y = e->vp_offset_y; p->vp_ext_y = 0;
-        p->clip43 = 0; p->boost = 0; p->solid = 0; p->uvslack = 0; p->uvhalf = 0.f; p->noalpha = 0;
+        p->clip43 = 0; p->wide_ext = 0; p->boost = 0; p->solid = 0; p->uvslack = 0; p->uvhalf = 0.f; p->noalpha = 0;
         p->entry = (int)(e - FS->list.e); p->model = -1; p->role = 0; p->flat = 1;
         effects(p, (d[2] >> 8) & 0x7F, 0, 0, (d[2] >> 15) & 1);
         p->fog = 0;                                       /* MAME: a direct polygon's fog factor is 0 (screen-space panels: Crisis Zone's RULES) */
@@ -565,6 +566,7 @@ static void render_direct(const s23_render_entry *e)
         p->prioverchar = 2;                               /* MAME 0.289: render_direct_poly works out (cmode == 1 ? 7 : 0), but render_flush draws EVERY
                                                           * polygon with prioverchar 2 -- text the polygon covers is drawn again over it (Angler King's NOTICE) */
         if (s23_game.direct_cmode1_over_text && p->cmode == 1) p->prioverchar = 7;   /* (s23_game.h: 500 GP's title) */
+        p->keyed = s23_game.direct_key_pal && p->color_base == s23_game.direct_key_pal; p->shadow = 0;   /* (s23_game.h) */
 		p->nodepth = p->pv[0].p[0] == 1.f && p->pv[1].p[0] == 1.f && p->pv[2].p[0] == 1.f;   /* no depth given (mantissa 0): out of exact depth */
         GNPOLY++;
     }
@@ -672,6 +674,7 @@ int s23_depth_on(void)                                   /* the setting (Display
 }
 float s23_depth_keep(void) { s23_depth_on(); return depth_keep; }
 void s23_depth_set(int on) { s23_depth_on(); if (!getenv("S23_DEPTH")) s23_depth_mode = on != 0; }   /* the menu / tc2.cfg; $S23_DEPTH wins for tests */
+static uint8_t shadowed[640 * 480];                        /* (s23_game.h shadow_once) 1 = a shadow piece darkened this pixel */
 static int seamtest = -1;                                   /* $S23_SEAMTEST=1: coverage only -- each pixel = the drawn polygon's depth key (magenta = nothing), no text */
 static void span(const poly *p, int y, int x0, int x1, const float *s, const float *d)
 {
@@ -731,6 +734,7 @@ static void span(const poly *p, int y, int x0, int x1, const float *s, const flo
             { c = s23_photo_tex[((ty + (uint32_t)p->tbase - (uint32_t)s23_game.photo_page) & 255) * S23_PHOTO_W + (tx & (S23_PHOTO_W - 1))]; pen = 1; }
         else { ty += (uint32_t)p->tbase; c = p->solid ? (tex_lookup(0, 0, 0xFF, tx, ty, &pen), (uint32_t)p->color_base) : tex_lookup(pbase, penshift, penmask, tx, ty, &pen); }
         if (p->solid == 2 && pen != 0) continue;
+        if (p->keyed && (pen == s23_game.direct_key_pen[0] || pen == s23_game.direct_key_pen[1])) continue;   /* (s23_game.h direct_key_pal) */
         int r = c >> 16 & 0xFF, g = c >> 8 & 0xFF, b = c & 0xFF;
         const int shmax = s23_game.shade_full ? 255 : p->boost ? 127 : 63; int sh = p->solid ? 64 : (int)(i * ooz); if (sh < 0) sh = 0; if (sh > shmax) sh = shmax;
         r = r * sh >> 6; g = g * sh >> 6; b = b * sh >> 6; if (r > 255) r = 255; if (g > 255) g = 255; if (b > 255) b = 255;
@@ -746,6 +750,10 @@ static void span(const poly *p, int y, int x0, int x1, const float *s, const flo
             const uint32_t dc = dest[vx]; const int dr = dc >> 16 & 0xFF, dg = dc >> 8 & 0xFF, db = dc & 0xFF;
             if (use_alpha) { r = (r * rx.alpha + dr * rx.alpha_inv) >> 8; g = (g * rx.alpha + dg * rx.alpha_inv) >> 8; b = (b * rx.alpha + db * rx.alpha_inv) >> 8; }
             else { r = (r + dr) >> 1; g = (g + dg) >> 1; b = (b + db) >> 1; }
+        }
+        if (s23_game.shadow_once) {                      /* (s23_game.h shadow_once) a pixel a shadow piece already darkened is left; anything else drawn there clears the mark */
+            uint8_t *sm = shadowed + oy * 640 + vx;
+            if (p->shadow) { if (*sm) continue; *sm = 1; } else *sm = 0;
         }
         dest[vx] = (uint32_t)r << 16 | (uint32_t)g << 8 | (uint32_t)b;
         pm[vx] = (uint8_t)((pm[vx] & ~1) | p->prioverchar);
@@ -1111,11 +1119,14 @@ void s23_soft_raster(const s23_built *b, uint32_t *rgba)
           if (e && sscanf(e, "%ld:%x,%x,%x,%x,%x", &tf, &tu, &tv, &tw, &th, &tp) != 6) tf = -1; }
       extern uint32_t rr_frame;
       if (tf >= 0 && (long)rr_frame == tf) { FS = &b->fs; FILE *o = fopen("texdump.ppm", "wb");
+          { unsigned hist[256] = { 0 }; for (unsigned y = 0; y < th; y++) for (unsigned x = 0; x < tw; x++) { uint8_t pn = 0; (void)tex_lookup(tp << 8, 0, 0xFF, tu + x, tv + y, &pn); hist[pn]++; }
+            fprintf(stderr, "[TEXPENS]"); for (int k = 0; k < 256; k++) if (hist[k]) fprintf(stderr, " %02X:%u", k, hist[k]); fprintf(stderr, "\n"); }
           if (o) { fprintf(o, "P6\n%u %u\n255\n", tw, th); for (unsigned y = 0; y < th; y++) for (unsigned x = 0; x < tw; x++) { uint8_t pn; const uint32_t c = tex_lookup(tp << 8, 0, 0xFF, tu + x, tv + y, &pn); const uint8_t px[3] = { (uint8_t)(c >> 16), (uint8_t)(c >> 8), (uint8_t)c }; fwrite(px, 1, 3, o); } fclose(o); } } }
     rx.fog = f->fog; rx.cr = f->cr; rx.cg = f->cg; rx.cb = f->cb; rx.fogtab = b->fogtab;
     if (seamtest < 0) { const char *e = getenv("S23_SEAMTEST"); seamtest = e ? atoi(e) : 0; }
     for (int k = 0; k < 640 * 480; k++) rgba[k] = seamtest ? 0xFF00FF : f->bg;
     memset(pri, 0, sizeof pri);
+    if (s23_game.shadow_once) memset(shadowed, 0, sizeof shadowed);
     if ((f->layers & 4) && !seamtest) {
         for (int k = 0; k < 640 * 480; k++) { mix[k] = b->mix[k] & 0x7FFF; pri[k] = (b->mix[k] & 0x8000) ? 4 : 0; }
         s23_text_mix(&b->fs, rgba, mix, pri, 4);

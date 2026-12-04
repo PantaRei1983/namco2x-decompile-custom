@@ -394,6 +394,13 @@ static void dh_collage(s23_render_list *l)
         if (now) continue;                              /* this window is drawn anew */
         for (int k = 0; k < nwe[w] && l->count < S23_RENDER_MAX; k++) { l->e[l->count] = win[w][k]; l->e[l->count++].vp_prio = 0x26; }
     }
+    int s23_gl_wide(void);
+    if (s23_gl_wide() > 0)                              /* WIDESCREEN: a window at a 4:3 edge goes on to the screen's edge (s23_render_entry.wide_ext) -- with all
+                                                         * four up, the film picture kept behind them no longer shows in the side strips */
+        for (int i = 0; i < l->count; i++) { s23_render_entry *e = &l->e[i];
+            if (dh_win_full(e)) continue;
+            const int cl = 320 - e->vp_size_x + e->vp_offset_x, cr = 320 + e->vp_size_x + e->vp_offset_x;
+            e->wide_ext = (uint8_t)((cl <= 0) | (cr >= 640) << 1); }
     for (int i = 0; i < n0; i++) {                      /* remember this frame's windows */
         int w = 0; while (w < nwin && !dh_win_same(&l->e[i], &win[w][0])) w++;
         if (w == nwin) { if (nwin == NWIN) continue; nwe[nwin++] = 0; }

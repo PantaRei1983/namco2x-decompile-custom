@@ -133,6 +133,14 @@ typedef struct {
                                                    * pictures showed the next texel column / row along their right and bottom edge (coloured dashes) */
     int wide_fill;                                /* 1 = widescreen: a flat full-screen model rectangle that reaches a 4:3 edge goes on into the side strip
                                                    * (copies of its edge slice: src/s23_render.c wide_fill_models) -- Downhill Bikers' ranking page */
+    int direct_key_pal;                           /* with direct_key_pen: a DIRECT quad of this palette (s23_poly.color_base) leaves out the texels of these two
+                                                   * pens (transparent). 500 GP: its title's (c) line, namco logo and CREDIT / FREE PLAY, and the race's TOP5
+                                                   * names, come out of one texture page whose letters sit on pen 0x5E (2,1,2: black) and 0x5F (2,1,50: navy);
+                                                   * on the arcade they stand on the picture with no box (the cabinet footage). 0 = none */
+    uint8_t direct_key_pen[2];
+    int (*shadow_once)(int model, int color_base, int tbase);   /* optional: 1 = this half-transparent (blend) polygon is part of a SHADOW -- a pixel any
+                                                   * number of them cover is darkened once (the cabinet: one even shadow under a rider; drawn as MAME
+                                                   * does, each of its overlapping pieces darkened the ground again, a patchwork) */
     int (*alpha_entry)(const void *entry);        /* optional, per model entry (an s23_render_entry, src/s23_c435.h): 0 = the C404 polygon alpha never applies
                                                    * to its polygons. Motocross Go!'s result screen: only the stadium behind fades, the rider, the bike and
                                                    * the mechanic stay solid (the author's call until arcade footage shows it) */

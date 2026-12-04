@@ -19,6 +19,7 @@ typedef struct {
     int vp_size_x, vp_size_y, vp_offset_x, vp_offset_y;
     int vp_ext_y;                                      /* (s23_render_entry.vp_ext_y) */
     int clip43;                                        /* widescreen: clip to the 4:3 picture (s23_render_entry.clip43) */
+    int wide_ext;                                      /* (s23_render_entry.wide_ext) widescreen: the window's clip out to the left (1) / right (2) edge */
     int solid;                                         /* s23_game.poly_solid: 1 = one colour (color_base = 0xRRGGBB), 2 = that colour where the pen is 0, else nothing */
     int boost;                                         /* shade may go to 2x (s23_game.imm_adjust: Gunmen Wars' namco logo) */
     int role;                                          /* s23_game.depth_role */
@@ -32,6 +33,8 @@ typedef struct {
     int uvslack;                                       /* s23_game.crack_fill's entries: the uv box (uv_clamp) a whole texel in from a corner's u / v -- the sky dome's corners reach just past its art (0xD00) */
     int zsub;                                          /* (s23_game.h direct_zneg) between equal keys: how far below 0 a direct quad's depth went (more = nearer) */
     int noalpha;                                       /* s23_game.alpha_entry said no: neither the polygon alpha nor the alpha pen (pen 0 texels) */
+    int keyed;                                         /* s23_game.direct_key_pal: its two key pens are transparent */
+    int shadow;                                        /* s23_game.shadow_once: a shadow piece -- each pixel darkened once, however many pieces cover it */
     int fog;                                           /* takes the depth fog (bit 15 of its colour word clear, as Super System 22's C-fog gate) */
 } s23_poly;
 /* the C404's per-frame values every polygon uses */

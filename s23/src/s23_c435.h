@@ -13,6 +13,7 @@ typedef struct {
     int16_t vp_ext_y;                      /* s23_game.vp_clip_asym: the clip window reaches this many lines further down than vp_size_y */
     float vp_fov;
     uint8_t clip43;                        /* widescreen: a flat screen-plane piece kept inside the 4:3 picture (set in the list snapshot) */
+    uint8_t wide_ext;                      /* widescreen, a WINDOW's clip carried out into the side strip: bit 0 left, bit 1 right (a game's list hook: Downhill Bikers' collage) */
     uint8_t seg;                           /* which stretch of the list: the C435-interrupt models (model 0) divide it */
     int32_t zoff; uint16_t vp_prio;                          /* s23_game.zoff_state: the depth offset (C435 state type 9) in force when the entry came */
     /* a model */

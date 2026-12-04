@@ -440,6 +440,11 @@ static const ss22_input_game gp_input = {
     .light_gun = false,
 };
 
+/* THE RIDERS' SHADOWS: each part of a bike and its rider (wheels, body, arms ...) has its own flat shadow piece, half-transparent (blend), on
+ * texture page 0x1A000 with palette 0x7A00. They overlap: drawn one by one each overlap darkened the track again and the pieces showed as a
+ * patchwork, where the cabinet shows one even shadow (the user's photo of a race). Drawn as one shadow (s23_game.h shadow_once) */
+static int gp_shadow_once(int model, int color_base, int tbase) { (void)model; return tbase == 0x1A000 && color_base == 0x7A00; }
+
 const s23_game_t s23_game = {
     .title = "500 GP", .tag = "500gp", .window_title = "500 GP", .mame_set = "500gp",
     .zip_help = "MAME's 500gp.zip (500 GP, US, 5GP3 Ver. C), plus namco_fca10.zip if your MAME set has one (current sets keep the I/O board ROM there)",
@@ -448,6 +453,8 @@ const s23_game_t s23_game = {
     .cz_fog = 1,                                  /* the C404 fog (the attract film's blue haze over the road) */
     .over_text = gp_over_text, .over_text_entry = gp_over_text_entry,                    /* the ranking's circuit picture */
     .direct_cmode1_over_text = 1,                 /* the title's (c) line, namco logo and CREDIT over the checkered band (s23_game.h) */
+    .direct_key_pal = 0x7C00, .direct_key_pen = { 0x5E, 0x5F },   /* ... with no black / navy box round them, nor round the race's TOP5 names (s23_game.h) */
+    .shadow_once = gp_shadow_once,                /* one even shadow under each rider */
     .vp_win_scene = 64,                           /* the scene sent into the Solo / ADVICE icon window: full view (s23_game.h) */
     .direct_uv_edge = 1,                          /* the title's (c) line and logo without the next texel along their edges (s23_game.h) */
     .cmode_shift29 = 1,                           /* the trackside jumbotrons in colour (MT 09461, s23_game.h) */

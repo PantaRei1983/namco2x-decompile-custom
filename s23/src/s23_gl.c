@@ -47,7 +47,7 @@
     GLFN(PFNGLFRAMEBUFFERTEXTURE2DPROC, glFramebufferTexture2D) GLFN(PFNGLCHECKFRAMEBUFFERSTATUSPROC, glCheckFramebufferStatus) \
     GLFN(PFNGLACTIVETEXTUREPROC, glActiveTexture) GLFN(PFNGLBLENDEQUATIONSEPARATEPROC, glBlendEquationSeparate) \
     GLFN(PFNGLBLENDFUNCSEPARATEPROC, glBlendFuncSeparate) GLFN(PFNGLUNIFORM1FPROC, glUniform1f) GLFN(PFNGLBLENDEQUATIONPROC, glBlendEquation) \
-    GLFN(PFNGLUNIFORM4IVPROC, glUniform4iv) GLFN(PFNGLUNIFORM1IVPROC, glUniform1iv)
+    GLFN(PFNGLUNIFORM4IVPROC, glUniform4iv) GLFN(PFNGLUNIFORM1IVPROC, glUniform1iv) GLFN(PFNGLUNIFORM2IPROC, glUniform2i) GLFN(PFNGLBLENDCOLORPROC, glBlendColor)
 GLFNS
 #undef GLFN
 static int load_fns(void)
@@ -76,7 +76,7 @@ static const char *fs_poly =
     "uniform sampler2D t_fog; uniform int u_fog, u_seam;\n"
     "in vec3 v_uvs; flat in vec4 v_par; flat in vec4 v_clip; flat in vec2 v_ext; flat in vec4 v_uvb;\n"
     "uint b8(vec4 t, int c) { return uint(t[c] * 255.0 + 0.5); }\n"
-    "uniform int u_filt, u_aniso, u_shmax, u_uvclamp;\n"                                   /* the optional 3D texture filter for polygons without the no-filter flag (1024): 1 bilinear, 2 trilinear-like (u_aniso 0) or anisotropic (u_aniso = 2..16), 3 sharp bilinear, 4 sharp trilinear */
+    "uniform int u_filt, u_aniso, u_shmax, u_uvclamp; uniform ivec2 u_key;\n"                                   /* the optional 3D texture filter for polygons without the no-filter flag (1024): 1 bilinear, 2 trilinear-like (u_aniso 0) or anisotropic (u_aniso = 2..16), 3 sharp bilinear, 4 sharp trilinear */
     "uint tex_pen(uint tx, uint ty) {\n"                               /* the pen at texel (tx, ty): tile map, its flips, the texture ROM -- ty already holds the polygon's tbase */
     "  uint id = ((tx >> 4u) & 0xFFu) | ((ty << 4u) & 0x1FFF00u);\n"
     "  vec4 m = texelFetch(t_map, ivec2(int(id & 2047u), int(id >> 11u)), 0);\n"
@@ -143,7 +143,8 @@ static const char *fs_poly =
     "  if ((cmode & 4) != 0) { pbase += 0xECu + uint((cmode & 8) << 1); pmask = 3u; pshift = uint(2 * (~cmode & 3)); }\n"
     "  else if ((cmode & 2) != 0) { pbase += 0xE0u + uint((cmode & 8) << 1); pmask = 15u; pshift = uint(4 * (~cmode & 1)); }\n"
     "  uint pen = tex_pen(tx, ty);\n"
-    "  if ((fl & 8192) != 0 && pen != 0u) discard;\n"                      /* s23_poly.solid 2: only where the pen is 0 */                                      /* the tile map: tile number and its flips, then the texture ROM */
+    "  if ((fl & 8192) != 0 && pen != 0u) discard;\n"
+    "  if ((fl & 32768) != 0 && (int(pen) == u_key.x || int(pen) == u_key.y)) discard;\n"   /* s23_poly.keyed (s23_game.direct_key_pal): the key pens transparent */                      /* s23_poly.solid 2: only where the pen is 0 */                                      /* the tile map: tile number and its flips, then the texture ROM */
     "  if (u_prio != 0) {\n"                                               /* the priority target: R text-or-7, G any polygon, A last was 7 */
     "    int pv = (fl >> 3) & 7;\n"
     "    gl_FragColor = vec4(pv == 7 ? 1.0 : 0.0, pv != 0 ? 1.0 : 0.0, 0.0, pv == 7 ? 1.0 : 0.0); return;\n"
@@ -371,8 +372,8 @@ int s23_gl_init(void)
     if (!(prog_poly = program(vs_poly, fs_poly)) || !(prog_text = program(vs_text, fs_text)) || !(prog_gamma = program(vs_text, fs_gamma))) return 0;
     ug[0] = p_glGetUniformLocation(prog_gamma, "t_src"); ug[1] = p_glGetUniformLocation(prog_gamma, "t_lut");
     static const char *pn[] = { "t_rom", "t_map", "t_pal", "t_sten", "u_scale", "u_h", "u_prio", "u_pfade", "u_ff", "u_alpha", "u_alpha_pen", "u_pcol", "u_fcol", "u_ex",
-                                "t_near", "t_nearz", "u_near", "u_depth", "u_keep", "t_photo", "u_photo", "t_fog", "u_fog", "u_fogc", "u_seam", "u_filt", "u_aniso", "u_shmax", "u_uvclamp" };   /* (the fog: the author's 0.10, after ours) */
-    for (int i = 0; i < 29; i++) up[i] = p_glGetUniformLocation(prog_poly, pn[i]);
+                                "t_near", "t_nearz", "u_near", "u_depth", "u_keep", "t_photo", "u_photo", "t_fog", "u_fog", "u_fogc", "u_seam", "u_filt", "u_aniso", "u_shmax", "u_uvclamp", "u_key" };   /* (the fog: the author's 0.10, after ours) */
+    for (int i = 0; i < 30; i++) up[i] = p_glGetUniformLocation(prog_poly, pn[i]);
     static const char *tn[] = { "t_mix", "t_pal", "t_prio", "u_scale", "u_h", "u_pass", "u_fade", "u_ff", "u_alpha", "u_amask", "u_c12", "u_c13", "u_fcol", "u_ex", "t_band",
                                 "u_nts", "u_ts", "u_td", "u_unused18", "u_unused19", "u_nst", "u_st0", "u_st1", "t_wrap" };
     for (int i = 0; i < 24; i++) ut[i] = p_glGetUniformLocation(prog_text, tn[i]);
@@ -431,8 +432,8 @@ static int fill_vertices(const s23_built *b)
         int wst = full && p->model >= 0 && s23_game.wide_stretch && s23_game.wide_stretch(p->model);
         for (int q = 0; q < wsn && full && !wst; q++) if (p->model == wsl[q]) wst = 1;
         const float stretch = wst ? (320.0f + (float)ex) / 320.0f : 1.0f;   /* (s23_game.h wide_stretch) */
-        const int ccl = full ? -ex : cl, ccr = full ? 640 + ex : cr;
-        const float flags = (float)(p->stencil | p->blend << 1 | p->alpha_enabled << 2 | (p->prioverchar & 7) << 3 | (p->boost != 0) << 6 | p->fog << 7 | p->role << 8 | p->flat << 10 | p->nodepth << 11 | (p->solid & 3) << 12 | p->noalpha << 14);   /* bits 8-9: s23_game.depth_role; bit 10: a screen-flat polygon (s23_poly.flat: direct, or an immediate at one depth): the 3D texture filter leaves it sharp; bit 11: no depth of its own (s23_poly.nodepth): out of exact depth */   /* bit 7: the author's depth fog (bit 6 is our boost) */
+        const int ccl = full || (ex && (p->wide_ext & 1) && !p->clip43) ? -ex : cl, ccr = full || (ex && (p->wide_ext & 2) && !p->clip43) ? 640 + ex : cr;   /* (s23_poly.wide_ext) */
+        const float flags = (float)(p->stencil | p->blend << 1 | p->alpha_enabled << 2 | (p->prioverchar & 7) << 3 | (p->boost != 0) << 6 | p->fog << 7 | p->role << 8 | p->flat << 10 | p->nodepth << 11 | (p->solid & 3) << 12 | p->noalpha << 14 | p->keyed << 15);   /* bits 8-9: s23_game.depth_role; bit 10: a screen-flat polygon (s23_poly.flat: direct, or an immediate at one depth): the 3D texture filter leaves it sharp; bit 11: no depth of its own (s23_poly.nodepth): out of exact depth */   /* bit 7: the author's depth fog (bit 6 is our boost) */
         /* the polygon's uv box for the bilinear filters (fs_poly): the first texel and the last one the board shows (texel floor(u) for u
          * inside the box: ceil(max) - 1, a hair of float slack below an exact integer) */
         float bu0 = 1e30f, bv0 = 1e30f, bu1 = -1e30f, bv1 = -1e30f;
@@ -728,7 +729,7 @@ unsigned s23_gl_draw(const s23_built *b)
             photo_gen_up = s23_photo_gen; bind_tex(6, t_photo); glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, S23_PHOTO_W, 256, GL_BGRA, GL_UNSIGNED_BYTE, s23_photo_tex); }
         bind_tex(6, t_photo); p_glUniform1i(up[19], 6); p_glUniform1i(up[20], s23_game.photo_page);
         p_glUniform1i(up[24], seam); p_glUniform1i(up[27], s23_game.shade_full ? 255 : 63);   /* (s23_game.h shade_full) */
-        p_glUniform1i(up[28], s23_game.uv_clamp);
+        p_glUniform1i(up[28], s23_game.uv_clamp); p_glUniform2i(up[29], s23_game.direct_key_pen[0], s23_game.direct_key_pen[1]);
         { static int ef = -2, ea = -2;
           if (ef == -2) { const char *e = getenv("S23_TEX_FILTER"); ef = e && *e ? atoi(e) : -1; if (ef > 4) ef = 4; }       /* S23_TEX_FILTER=0|1|2|3|4 (2 trilinear, 3 sharp bilinear, 4 sharp trilinear), S23_TEX_ANISO=0|2|4|8|16 win for a run */
           if (ea == -2) { const char *e = getenv("S23_TEX_ANISO"); ea = e && *e ? atoi(e) : -1; }
@@ -754,21 +755,37 @@ unsigned s23_gl_draw(const s23_built *b)
         }
         p_glBindFramebuffer(GL_FRAMEBUFFER, fbo_col);
         p_glUniform1i(up[6], 0);
-        p_glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        { int v = 0, done = 0;                           /* the sprites go in among the polygons by depth key (MAME's sort) */
+        /* (s23_game.h shadow_once) THE SHADOWS, each pixel darkened once: the picture's alpha is the mark -- 0.5 = not yet, 0 = a shadow piece
+         * darkened it. A shadow piece blends by it (DST_ALPHA: half its colour and half the picture where unmarked, nothing where marked) and
+         * marks; anything else drawn puts 0.5 back where it draws (the constant alpha 0.5 times its own 1). The gamma pass reads only RGB */
+        const int shadows = s23_game.shadow_once != NULL;
+        if (shadows) { glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_TRUE); glClearColor(0, 0, 0, 0.5f); glClear(GL_COLOR_BUFFER_BIT); glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+                       p_glBlendColor(0, 0, 0, 0.5f); }
+        #define POLY_BLEND(sh) do { p_glBlendEquation(GL_FUNC_ADD); \
+            if (!shadows) glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); \
+            else if (sh) p_glBlendFuncSeparate(GL_DST_ALPHA, GL_ONE_MINUS_DST_ALPHA, GL_ZERO, GL_ZERO); \
+            else p_glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_CONSTANT_ALPHA, GL_ONE_MINUS_SRC_ALPHA); } while (0)
+        { int v = 0, done = 0, sh = 0;                   /* the sprites go in among the polygons by depth key (MAME's sort) */
           spr_next = 0;
-          for (int i = 0; i < b->npoly && spr_next < b->fs.nspr; i++) {
+          POLY_BLEND(0);
+          for (int i = 0; i < b->npoly && (spr_next < b->fs.nspr || shadows); i++) {
               const s23_poly *q = &b->polys[b->order[i]];
-              if (b->fs.spr[spr_next].z > (q->zkey & 0x1FFFFF)) {
+              if (shadows && (q->shadow != 0) != sh) {     /* a run of shadow pieces begins or ends: its own blend */
+                  v = vstart[i];
+                  if (v > done) glDrawArrays(GL_TRIANGLES, done, v - done);
+                  done = v; sh = q->shadow != 0; POLY_BLEND(sh);
+              }
+              if (spr_next < b->fs.nspr && b->fs.spr[spr_next].z > (q->zkey & 0x1FFFFF)) {
                   int e = spr_next; while (e < b->fs.nspr && b->fs.spr[e].z > (q->zkey & 0x1FFFFF)) e++;
                   v = vstart[i];
                   if (v > done) glDrawArrays(GL_TRIANGLES, done, v - done);
                   done = v; spr_group(b, spr_next, e); spr_next = e;
                   p_glUseProgram(prog_poly); bind_tex(0, t_rom); p_glBindFramebuffer(GL_FRAMEBUFFER, fbo_col); glViewport(0, 0, fbw, fbh);
-                  glEnable(GL_BLEND); p_glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                  glEnable(GL_BLEND); POLY_BLEND(sh);
               }
           }
           if (nv > done) glDrawArrays(GL_TRIANGLES, done, nv - done);
+          glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
           GLFIN("polygons"); }
         if (f->layers & 4) {
             p_glBindFramebuffer(GL_FRAMEBUFFER, fbo_prio); glViewport(0, 0, fbw / scale, 480);
