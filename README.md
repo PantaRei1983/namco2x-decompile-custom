@@ -89,9 +89,9 @@ grown into a way to **keep other Namco machines of that era running** with a mod
   from your ROM with Ghidra (`N22TOOLS`) and builds it, `./launch.sh panic` starts it. Two players: the joystick on Left / Right
   (player 2 on A / D), START on 1 / 2, coin on 5; pads work (a second pad is player 2). No light gun, so no crosshair options.
   The lever is analogue: a pad's stick gives every position, a key moves it steadily and lets it come back to the centre.
-  **Mouse for player 1** (Esc menu > Panic Park Options > Mouse (P1)): *absolute* = the pointer's place across the window is
-  the lever's, *relative* = moving the mouse pushes the lever and it springs back to the centre when the mouse stops (the
-  pointer is captured in play, Esc frees it); the left button is START. Off by default.
+  **Mouse for player 1** (Esc menu > Panic Park Options > Mouse (P1)): the pointer's place across the window is the lever's
+  (left edge = full left, middle = centre, right edge = full right), the left button is START and the Windows pointer is
+  hidden while playing. Off by default.
   Fixed against the arcade footage and the TeknoParrot longplay: the C435 interrupt is now taken at once, as on the board
   (its handler sends the next part of the frame's state, which came late every few frames: heavy polygon flicker after the
   coins / START); the C435's state 9 (unknown to MAME) read as a signed depth offset for its part of the list (the practice's

@@ -270,7 +270,7 @@ static void draw_crosshair(void)
     const int on = ss22_input_aim(&ax, &ay) && !(s23_game.hide_crosshair && s23_game.hide_crosshair());   /* the copied input module: mouse, absolute-mouse gun, either stick, the keys; a game may hide it */
     /* the OS pointer: shown on the menu; in play hidden over the picture with the crosshair on, and ALWAYS with the crosshair off (a light-gun
      * player turns the crosshair off to see nothing but the game) */
-    set_pointer(eng_ui_is_open() ? 1 : (!g_eng_disp.crosshair || on) ? 0 : 1);
+    set_pointer(eng_ui_is_open() ? 1 : (!g_eng_disp.crosshair || on || (s23_game.hide_pointer && s23_game.hide_pointer())) ? 0 : 1);   /* (s23_game.h hide_pointer) */
     if (!g_eng_disp.crosshair || !on || eng_ui_is_open()) return;
     const SDL_Rect r = pic_r;
     const float x = r.x + ax * r.w, y = r.y + ay * r.h;

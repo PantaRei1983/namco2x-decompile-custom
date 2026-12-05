@@ -262,6 +262,8 @@ typedef struct {
     int (*spr_wide)(const struct s23_sprite *s);  /* optional, GORgON: -1 / +1 = this sprite is HUD, moved out to that edge in widescreen; 0 = stays */
     int (*hide_crosshair)(void);                  /* optional: 1 = the crosshair is not drawn now (Gunmen Wars: the FPS layout, where the mouse turns
                                                    * and the crosshair's spot means nothing -- Options page "Crosshair (FPS)") */
+    int (*hide_pointer)(void);                    /* optional: 1 = the OS pointer is hidden in play now, whatever the crosshair setting (Panic Park: with
+                                                   * the mouse as the lever, Panic Park Options > Mouse (P1)); the menu still shows it */
     int (*hud_wide_ok)(const void *list);
     void (*imm_adjust)(const void *imm, float *v_add, int *boost, int *uv_pal);   /* imm = the s23_immediate (src/s23_c435.h); uv_pal[3] =
                                                    * u, v, palette to use instead (uv_pal[2] >= 0)   /* optional: an immediate polygon's texture v
