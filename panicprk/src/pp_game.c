@@ -103,6 +103,50 @@ static int pp_pad_axis(int i, SDL_GameControllerAxis ax)
     if (v > -dz && v < dz) return 0;
     return v > 0 ? (int)((long)(v - dz) * 32767 / (32767 - dz)) : -(int)((long)(-v - dz) * 32767 / (32768 - dz));
 }
+/* THE MOUSE as player 1's lever (Panic Park Options > Mouse (P1); `mouse_p1` in the cfg: 0 off, the default / 1 absolute / 2 relative),
+ * read on the host's thread with the pads (pp_send_inputs) and applied once a frame as a stick is (pp_stick_frame):
+ *   absolute  the pointer's place across the window is the lever's: the left edge = full left, the middle = centre (a small dead zone
+ *             there), the right edge = full right. Nothing brings it back: the lever stays where the pointer is left.
+ *   relative  the mouse's motion pushes the lever (about 250 counts from the centre to a stop) and, a few frames after the mouse stops,
+ *             the lever goes back to the centre by itself, as the arcade's sprung lever / a pad's stick let go. The pointer is captured
+ *             (SDL relative mode) while playing; Esc (the menu) or another window gives it back.
+ * Either way the LEFT button is player 1's START. The keys, then a pad's stick, still come first when they are used. */
+static int pp_mouse_mode = -1;                     /* 0 off, 1 absolute, 2 relative */
+static int mouse_on;                               /* the mouse drives player 1's lever this frame */
+static int mouse_x;                                /* its lever position (-32767..32767, 0 = centre) */
+#include "eng_cfg.h"
+#include "eng_ui.h"
+static void pp_mouse_load(void) { if (pp_mouse_mode < 0) { pp_mouse_mode = eng_cfg_int("mouse_p1", 0); if (pp_mouse_mode < 0 || pp_mouse_mode > 2) pp_mouse_mode = 0; } }
+static uint16_t pp_mouse_read(int scripted)
+{
+    pp_mouse_load();
+    static int rel_idle, rel_held, swallow;
+    SDL_Window *w = SDL_GetKeyboardFocus();
+    const int menu = eng_ui_is_open(), play = !scripted && pp_mouse_mode && !menu && w != NULL;
+    const int want_rel = play && pp_mouse_mode == 2;
+    if ((SDL_GetRelativeMouseMode() == SDL_TRUE) != want_rel) SDL_SetRelativeMouseMode(want_rel ? SDL_TRUE : SDL_FALSE);
+    int dx = 0, dy = 0; SDL_GetRelativeMouseState(&dx, &dy);       /* (drained every call: no motion saved up while the menu is open) */
+    int mx = 0, my = 0; const uint32_t b = SDL_GetMouseState(&mx, &my);
+    if (menu) swallow = 1;                                         /* the click that closes the menu is not a START */
+    if (!(b & SDL_BUTTON_LMASK)) swallow = 0;
+    if (!play) { mouse_on = 0; mouse_x = 0; rel_held = 0; rel_idle = 0; return 0; }
+    if (pp_mouse_mode == 1) {
+        int ww = 0, wh = 0; SDL_GetWindowSize(w, &ww, &wh);
+        if (ww > 1) {
+            float f = (float)mx / (float)(ww - 1) * 2.f - 1.f;     /* -1 .. 1 across the window */
+            const float dz = 0.03f;
+            f = f > dz ? (f - dz) / (1.f - dz) : f < -dz ? (f + dz) / (1.f - dz) : 0.f;
+            if (f > 1.f) f = 1.f; if (f < -1.f) f = -1.f;
+            mouse_x = (int)(f * 32767.f); mouse_on = 1;
+        }
+    } else {
+        if (dx) { rel_held += dx * 32767 / 250; rel_idle = 0; }
+        else if (++rel_idle > 6) { const int st = 0x0A00; rel_held = rel_held > st ? rel_held - st : rel_held < -st ? rel_held + st : 0; }
+        if (rel_held > 32767) rel_held = 32767; if (rel_held < -32767) rel_held = -32767;
+        mouse_x = rel_held; mouse_on = 1;
+    }
+    return (b & SDL_BUTTON_LMASK) && !swallow ? PP_IN_START1 : 0;
+}
 static void pp_stick_frame(void)
 {
     static int analog_scripted = -1; if (analog_scripted < 0) analog_scripted = getenv("S23_ANALOG") != NULL;
@@ -117,6 +161,9 @@ static void pp_stick_frame(void)
         if (target < 0) target = 0;
         if (target > 0xFFFF) target = 0xFFFF;
         if (pad_x[p] && l == r) { stick[p] = (uint16_t)target; continue; }   /* a stick: where it is */
+        { static int lg = -1; if (lg < 0) lg = getenv("PP_MOUSELOG") != NULL;   /* debug: the mouse's lever, twice a second */
+          if (lg && p == 0 && rr_frame % 30 == 0) fprintf(stderr, "[MOUSE] f%u mode %d on %d x %d stick %04X\n", rr_frame, pp_mouse_mode, mouse_on, mouse_x, stick[0]); }
+        if (p == 0 && mouse_on && l == r) { stick[0] = (uint16_t)(0x8000 + (int)((long)mouse_x * 0x7FFF / 32767)); continue; }   /* the mouse (pp_mouse_read) */
         int v = stick[p];
         const int step = 0x0C00;
         v += target > v ? (target - v < step ? target - v : step) : -(v - target < step ? v - target : step);
@@ -158,7 +205,8 @@ static void pp_send_inputs(uint16_t pressed, unsigned wheel, unsigned p1, unsign
     pad_x[0] = pp_pad_axis(0, SDL_CONTROLLER_AXIS_LEFTX);
     /* player 2: a second pad's left stick, or the first pad's right stick */
     pad_x[1] = pads[1] || pp_pad_axis(1, SDL_CONTROLLER_AXIS_LEFTX) ? pp_pad_axis(1, SDL_CONTROLLER_AXIS_LEFTX) : pp_pad_axis(0, SDL_CONTROLLER_AXIS_RIGHTX);
-    if (!scripted) s23_inputs = pressed;
+    const uint16_t mb = pp_mouse_read(scripted);
+    if (!scripted) s23_inputs = pressed | mb;
 }
 static const ss22_input_game pp_input = {
     .actions = pp_actions, .n = (int)(sizeof pp_actions / sizeof *pp_actions),
@@ -169,6 +217,32 @@ static const ss22_input_game pp_input = {
     .send = pp_send_inputs, .test_bit = PP_IN_TEST, .service_bit = PP_IN_SERVICE,
     .light_gun = false,                            /* no gun: the Display page leaves out the crosshair rows */
 };
+
+/* the game's page in the Esc menu: Panic Park Options > Mouse (P1) (pp_mouse_read) */
+static const char *const pp_mouse_names[3] = { "off", "absolute (pointer position)", "relative (motion, back to centre)" };
+static int pp_opt_rows(void) { return 1; }
+static void pp_opt_text(int row, char *l, size_t ln, char *v, size_t vn)
+{
+    (void)row; pp_mouse_load();
+    snprintf(l, ln, "Mouse (P1)"); snprintf(v, vn, "%s", pp_mouse_names[pp_mouse_mode]);
+}
+static void pp_opt_change(int row, int dir)
+{
+    (void)row; pp_mouse_load();
+    pp_mouse_mode = (pp_mouse_mode + (dir < 0 ? 2 : 1)) % 3; eng_cfg_set_int("mouse_p1", pp_mouse_mode);
+}
+static void pp_opt_notes(void (*line)(const char *, ...))
+{
+    line("Mouse (P1): the mouse moves player 1's lever; left button = START.");
+    line("Absolute: the pointer across the window is the lever's travel");
+    line("(left edge = full left, middle = centre, right edge = full right).");
+    line("Relative: moving the mouse pushes the lever; it goes back to the");
+    line("centre by itself when the mouse stops, like the arcade's lever.");
+    line("The pointer is captured in play: Esc (this menu) frees it.");
+    line("Keys and pads still work. Applied at once.");
+}
+static const eng_ui_page pp_opt_page = { "Panic Park Options", 620, 120, 26, pp_opt_rows, NULL, NULL, pp_opt_text, pp_opt_change, pp_opt_notes };
+static void pp_menu_pages(void) { eng_ui_add_page(&pp_opt_page); }
 
 /* Models widened to the full 16:9 width (widescreen only, include/s23_game.h wide_stretch):
    2457 = UFO Panic's night sky, a flat 4:3 picture;
@@ -190,6 +264,7 @@ const s23_game_t s23_game = {
                                                    * the far mountains vanish into it and the barn and the houses are hazy, as the arcade shows them */
     .lit_raw_normal = 1,                          /* lit normals' length = brightness: Electric Panic's panels dark, lit only where the current runs (include/s23_game.h) */
     .null_model = 0x6EF, .wide_stretch = pp_wide_stretch,
+    .menu_pages = pp_menu_pages,                  /* Panic Park Options: Mouse (P1) (pp_mouse_read) */
     .imm4f38_type1 = 1,                           /* the attract starburst's last sector: a 0x4F38 quad with type word 1 (include/s23_game.h) */
     .direct_v_shift = -1,                         /* the namco logo red, as the arcade's (include/s23_game.h) */
     .no_depth = 1,                                /* Display > Depth not offered: exact depth hid the title letters (include/s23_game.h) */
