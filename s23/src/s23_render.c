@@ -497,8 +497,8 @@ static void render_immediate(const s23_render_entry *e)
       extern uint32_t rr_frame;
       static long from = -2; if (from == -2) { const char *ef = getenv("S23_IMMFROM"); from = ef ? atol(ef) : 3090; }
       static uint32_t lf; static int pf; if (rr_frame != lf) { lf = rr_frame; pf = 0; }
-      if (lg && (long)rr_frame >= from && (lg2 ? pf++ < 4 : n++ < (lg == 3 ? 3000 : 300))) fprintf(stderr, "[IMMR] f%u type %08X h %08X ne %d v0 %g %g z %g v1 %g %g z %g v2 %g %g z %g clip-n %d pal %X | u/v %08X %08X %08X %08X %08X %08X | i %08X %08X\n", rr_frame, type, h, ne,
-          pv[0].x, pv[0].y, pv[0].p[0], pv[1].x, pv[1].y, pv[1].p[0], pv[2].x, pv[2].y, pv[2].p[0], p->n, (unsigned)q->pal,
+      if (lg && (long)rr_frame >= from && (lg2 ? pf++ < 4 : n++ < (lg == 3 ? 3000 : 300))) fprintf(stderr, "[IMMR] f%u type %08X h %08X ne %d v0 %g %g z %g v1 %g %g z %g v2 %g %g z %g v3 %g %g clip-n %d pal %X | u/v %08X %08X %08X %08X %08X %08X | i %08X %08X\n", rr_frame, type, h, ne,
+          pv[0].x, pv[0].y, pv[0].p[0], pv[1].x, pv[1].y, pv[1].p[0], pv[2].x, pv[2].y, pv[2].p[0], pv[3].x, pv[3].y, p->n, (unsigned)q->pal,
           (unsigned)q->u[0], (unsigned)q->v[0], (unsigned)q->u[1], (unsigned)q->v[1], (unsigned)q->u[2], (unsigned)q->v[2], (unsigned)q->i[0], (unsigned)q->i[1]); }
     p->blend = (int)((h >> 10) & 1);
     if (p->n >= 3 && finish(p, e, 2, q->zbias, 16, 0xFFFF, 0xFFFE0000u)) {

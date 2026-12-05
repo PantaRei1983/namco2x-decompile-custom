@@ -105,6 +105,9 @@ typedef struct {
     int vp_clip_asym;                             /* 1 = the clip window's bottom edge is the C435 clip set's own bottom plane, not the mirror of the top one
                                                    * (Downhill Bikers: the race view is centred 32 lines up, 208 lines above it and 272 below -- MAME's
                                                    * symmetric window left the bottom 64 lines empty in the start fly-over, where the HUD bar is not up yet) */
+    int imm4f38_type1;                            /* 1 = a 0x4F38 state entry (the immediate quad's own size) whose type word is 0x0001 is still an immediate
+                                                   * quad, not the interrupt set (MAME's reading: dropped). Panic Park's attract starburst ("A FUN 1 PLAYER
+                                                   * GAME"): its last sector comes with type 1 -- one wedge of the orange star and its red tip were black */
     int vp_zero_closed;                           /* 1 = a clip set whose top and bottom planes stand at the centre line (y term 0, normal 1) is a window of
                                                    * no height -- nothing shows -- instead of a set ignored (the window before it kept). Downhill Bikers'
                                                    * CONTROLS: for 48 frames before the race clip's box opens (from 160 x 16, growing) the game sends its

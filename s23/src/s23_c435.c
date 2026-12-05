@@ -252,7 +252,9 @@ static void state_set(uint16_t type, const uint16_t *p, uint16_t header)
 {
     switch (type) {
     case 0x0000: case 0x0002: case 0x000A: immediate(type, p, header); break;
-    case 0x0001: s23_irq_set(S23_SRC_C435, p[0] & 1); break;
+    case 0x0001:
+        if (s23_game.imm4f38_type1 && header == 0x4F38) immediate(0x0000, p, header);   /* (s23_game.h imm4f38_type1; the interrupt write kept as before) */
+        s23_irq_set(S23_SRC_C435, p[0] & 1); break;
     case 0x0009: zoff = (int32_t)(L(p, 15) & 0x1FFFFF); if (s23_c435_seg >= 1 && s23_c435_seg <= 64) s23_render[s23_render_cur].seg_zoff[s23_c435_seg - 1] = zoff; break;   /* (MAME: unknown) a word, six 1.0s, 0, a depth, 0x1FFFFF. Panic Park sends it after
                                                    * each "model 0" stretch break: 0 for the title's island picture, 0x3A628 for its PANIC PARK letters
                                                    * (behind the island by depth, over it on the arcade) -- how it is used: s23_game.zoff_state */

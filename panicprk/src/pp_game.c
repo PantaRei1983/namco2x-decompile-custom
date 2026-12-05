@@ -190,6 +190,7 @@ const s23_game_t s23_game = {
                                                    * the far mountains vanish into it and the barn and the houses are hazy, as the arcade shows them */
     .lit_raw_normal = 1,                          /* lit normals' length = brightness: Electric Panic's panels dark, lit only where the current runs (include/s23_game.h) */
     .null_model = 0x6EF, .wide_stretch = pp_wide_stretch,
+    .imm4f38_type1 = 1,                           /* the attract starburst's last sector: a 0x4F38 quad with type word 1 (include/s23_game.h) */
     .direct_v_shift = -1,                         /* the namco logo red, as the arcade's (include/s23_game.h) */
     .no_depth = 1,                                /* Display > Depth not offered: exact depth hid the title letters (include/s23_game.h) */
     .depth_within = 1,                            /* exact depth inside one model always: the INTERACTIVE CONTROLS close-up's red player showed his inside
